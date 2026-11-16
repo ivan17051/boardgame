@@ -1810,7 +1810,7 @@ class BornpadelMahjongTournaments
 
     public static function defaultShareImageUrl(): string
     {
-        return self::absoluteUrl(asset('public/assets/img/logo.png'));
+        return self::absoluteUrl(asset('public/assets/img/logo2.jpeg'));
     }
 
     public static function tournamentShareImageUrl(?string $foto = null): string
