@@ -3,21 +3,11 @@
 @section('title', 'Turnamen Mahjong — Omahjong')
 
 @section('og')
-  @php
-    $featured = collect($tournaments ?? [])->first(function ($item) {
-      return ($item['status'] ?? null) === 'open';
-    });
-    $featuredImage = is_array($featured)
-      ? ($featured['share_image_url']
-        ?? \App\Support\BornpadelMahjongTournaments::tournamentShareImageUrl($featured['foto'] ?? null))
-      : \App\Support\BornpadelMahjongTournaments::defaultShareImageUrl();
-  @endphp
   @include('public.partials.og-meta', [
-    'ogTournament' => $featured,
     'ogUrl' => route('home'),
     'ogTitle' => 'Omahjong — Turnamen Mahjong',
     'ogDescription' => 'Daftar turnamen mahjong, lihat klasemen, dan pantau juara di Omahjong.',
-    'ogImage' => $featuredImage,
+    'ogImage' => \App\Support\BornpadelMahjongTournaments::defaultShareImageUrl(),
   ])
 @endsection
 
