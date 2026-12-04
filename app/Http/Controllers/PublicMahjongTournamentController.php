@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MahjongRuleset;
+
 use App\Services\PhoneNumberService;
 use App\Support\BornpadelMahjongTournaments;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +22,7 @@ class PublicMahjongTournamentController extends Controller
         $result = BornpadelMahjongTournaments::fetch($status);
 
         return view('public.mahjong-tournaments', [
+            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide']),
             'tournaments' => $result['items'],
             'error' => $result['error'],
             'statusFilter' => $status,

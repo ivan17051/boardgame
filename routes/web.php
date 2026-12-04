@@ -16,6 +16,7 @@ use App\Http\Controllers\RentalHistoryController;
 use App\Http\Controllers\TokoController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\LogController;
+use App\Http\Controllers\MahjongRulesetController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,6 +43,9 @@ Route::post('/login', [LoginController::class, 'store'])
 
 Route::view('/', 'public.home')->name('home');
 Route::redirect('/panduan/mahjong', '/turnamen/mahjong?tab=panduan')->name('public.mahjong-guide');
+Route::post('/panduan/mahjong/{mahjongRuleset}/hitung', [MahjongRulesetController::class, 'calculate'])
+    ->middleware('throttle:60,1')
+    ->name('public.mahjong-rulesets.calculate');
 Route::get('/turnamen/mahjong', [PublicMahjongTournamentController::class, 'index'])
     ->name('public.mahjong-tournaments');
 Route::get('/turnamen/mahjong/{id}/daftar', [PublicMahjongTournamentController::class, 'showRegister'])
@@ -143,6 +147,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 
     Route::middleware('admin')->group(function () {
+        Route::resource('mahjong-rulesets', MahjongRulesetController::class)
+            ->except('show')
+            ->parameters(['mahjong-rulesets' => 'mahjongRuleset']);
+
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');

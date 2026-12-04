@@ -276,6 +276,7 @@
 
       <div class="score-card d-none" id="handCard">
         <h2>Ronde baru</h2>
+        @include('partials.mahjong-hand-calculator')
         <div id="scoreInputs"></div>
         <div class="small text-secondary mb-1">Pemenang dipilih otomatis dari skor tertinggi</div>
         <div class="winner-toggle" id="winnerToggle"></div>
@@ -311,7 +312,7 @@
     </div>
 
     <section id="scoreGuide" class="score-tab-pane" role="tabpanel" aria-labelledby="guideTab" tabindex="0" hidden>
-      @include('partials.mahjong-guide')
+      @include('partials.mahjong-published-guides')
     </section>
   </div>
 

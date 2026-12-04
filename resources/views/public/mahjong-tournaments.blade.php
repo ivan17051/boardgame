@@ -407,7 +407,7 @@
   </section>
 
   <section id="landingGuidePanel" role="tabpanel" aria-labelledby="landingGuideTab" tabindex="0" @if(!$showGuide) hidden @endif>
-    @include('partials.mahjong-guide')
+    @include('partials.mahjong-published-guides')
   </section>
 
   <div class="juara-overlay" id="juaraOverlay" aria-hidden="true">

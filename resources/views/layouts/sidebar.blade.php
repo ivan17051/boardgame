@@ -38,6 +38,12 @@
       @if (auth()->check() && auth()->user()->isAdmin())
       <li class="nav-header">DATA MASTER</li>
       <li class="nav-item">
+        <a href="{{ route('mahjong-rulesets.index') }}" class="nav-link {{ request()->routeIs('mahjong-rulesets.*') ? 'active' : '' }}">
+          <i class="nav-icon bi bi-book"></i>
+          <p>Aturan Mahjong</p>
+        </a>
+      </li>
+      <li class="nav-item">
         <a href="{{ route('users.index') }}" class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
           <i class="nav-icon bi bi-people-fill"></i>
           <p>Users</p>

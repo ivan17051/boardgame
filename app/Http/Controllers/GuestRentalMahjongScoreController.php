@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MahjongRuleset;
+
 use App\Support\RentalMahjongScoring;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +17,7 @@ class GuestRentalMahjongScoreController extends Controller
         $token = $this->tokenFromRequest($request);
 
         return view('guest.mahjong-score', [
+            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide']),
             'initialToken' => $token,
         ]);
     }

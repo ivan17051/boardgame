@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\MahjongRuleset;
+use Illuminate\Validation\ValidationException;
+
+class MahjongHandCalculator
+{
+    public const LABELS = [
+        'base' => 'Nilai dasar',
+        'pair_simple' => 'Pasangan simples',
+        'pair_outside' => 'Pasangan terminal / honor',
+        'pong_simple' => 'Pong simples',
+        'pong_outside' => 'Pong terminal / honor',
+        'kong_simple' => 'Kong simples',
+        'kong_outside' => 'Kong terminal / honor',
+        'all_simples' => 'All Simples',
+        'right_wind' => 'Right Winds',
+        'right_flower' => 'Right Flower',
+        'no_flower' => 'No Flower',
+        'closed' => 'Closed Hand',
+        'all_sequences' => 'All Sequence',
+        'all_triplets' => 'All Triplets',
+        'half_flush' => 'Half-Flush',
+        'seven_pairs' => 'Seven Pairs',
+        'full_flush' => 'Full Flush',
+    ];
+
+    public const WINDS = ['ton', 'nan', 'shaa', 'pei'];
+
+    public static function score(MahjongRuleset $ruleset, array $input): array
+    {
+        $groups = preg_split('/\s*[,;\r\n]+\s*/', strtolower(trim($input['tiles'])), -1, PREG_SPLIT_NO_EMPTY);
+        $tiles = [];
+        $types = [];
+        $matches = ['base'];
+        $wind = self::WINDS[$input['winner'] - 1];
+
+        foreach ($groups as $group) {
+            $set = preg_split('/\s+/', trim($group));
+            sort($set);
+
+            foreach ($set as $tile) {
+                if (! preg_match('/^(?:[1-9][mps]|ton|nan|shaa|pei|haku|hatsu|chun)$/D', $tile)) {
+                    self::invalid('Kode ubin tidak dikenal.');
+                }
+                $tiles[] = $tile;
+            }
+
+            $count = count($set);
+            $first = $set[0];
+            $suffix = preg_match('/^[2-8][mps]$/D', $first) ? '_simple' : '_outside';
+
+            if (count(array_unique($set)) === 1 && $count >= 2 && $count <= 4) {
+                $type = [2 => 'pair', 3 => 'pong', 4 => 'kong'][$count];
+                $matches[] = $type.$suffix;
+                if ($count >= 3 && $first === $wind) {
+                    $matches[] = 'right_wind';
+                }
+            } elseif ($count === 3 && strlen($first) === 2
+                && $set[1] === ((int) $first[0] + 1).$first[1]
+                && $set[2] === ((int) $first[0] + 2).$first[1]) {
+                $type = 'sequence';
+            } else {
+                self::invalid('Set harus berupa pasangan, urutan, pong, atau kong.');
+            }
+
+            $types[] = $type;
+        }
+
+        $counts = array_count_values($tiles);
+        $pairs = array_count_values($types)['pair'] ?? 0;
+        $sevenPairs = $pairs === 7 && count($groups) === 7 && count($counts) === 7;
+        if ((! $sevenPairs && (count($groups) !== 5 || $pairs !== 1)) || max($counts ?: [0]) > 4) {
+            self::invalid('Masukkan empat set dan satu pasangan, atau tujuh pasangan berbeda. Setiap ubin maksimal empat.');
+        }
+
+        $numberTiles = array_filter($tiles, fn ($tile) => strlen($tile) === 2);
+        $hasHonors = count($numberTiles) !== count($tiles);
+        $oneSuit = count(array_unique(array_map(fn ($tile) => $tile[1], $numberTiles))) === 1;
+        $sequences = array_count_values($types)['sequence'] ?? 0;
+        $flowers = $input['flowers'] ?? [];
+
+        $bonuses = [
+            'all_simples' => ! preg_grep('/^(?![2-8][mps]$)/', $tiles),
+            'right_flower' => in_array($input['winner'], array_map('intval', $flowers), true),
+            'no_flower' => $flowers === [],
+            'closed' => $input['closed'],
+            'all_sequences' => $sequences === 4 && ! $hasHonors,
+            'all_triplets' => ! $sevenPairs && $sequences === 0,
+            'half_flush' => $oneSuit && $hasHonors,
+            'seven_pairs' => $sevenPairs,
+            'full_flush' => $oneSuit && ! $hasHonors,
+        ];
+
+        $breakdown = [];
+        foreach (array_count_values(array_merge($matches, array_keys(array_filter($bonuses)))) as $key => $quantity) {
+            $points = ($ruleset->points[$key] ?? 0) * $quantity;
+            if ($points !== 0) {
+                $breakdown[] = ['label' => self::LABELS[$key], 'points' => $points];
+            }
+        }
+
+        $total = array_sum(array_column($breakdown, 'points'));
+        $scores = array_fill(1, 4, 0);
+        foreach ($scores as $seat => $points) {
+            if ($seat === $input['winner']) {
+                continue;
+            }
+            $payment = $input['method'] === 'tsumo'
+                ? $total * $ruleset->tsumo_multiplier
+                : ($seat === $input['discarder'] ? $total * $ruleset->ron_multiplier : 0);
+            $scores[$seat] = -$payment;
+            $scores[$input['winner']] += $payment;
+        }
+
+        return compact('total', 'breakdown', 'scores');
+    }
+
+    private static function invalid(string $message): void
+    {
+        throw ValidationException::withMessages(['tiles' => $message]);
+    }
+}
