@@ -28,9 +28,7 @@
         <label for="title" class="form-label">Judul aturan</label>
         <input id="title" name="title" class="form-control mb-3" value="{{ old('title', $ruleset->title) }}" maxlength="255" required>
 
-        <label for="guide" class="form-label">Isi panduan (HTML)</label>
-        <textarea id="guide" name="guide" class="form-control font-monospace mb-2" rows="14" maxlength="250000" aria-describedby="guideHelp" required>{{ old('guide', $ruleset->guide) }}</textarea>
-        <p class="form-text mb-3" id="guideHelp">Gunakan &lt;h2&gt; untuk judul bagian, &lt;p&gt; untuk paragraf, dan &lt;ul&gt; dengan &lt;li&gt; untuk daftar.</p>
+        @include('mahjong-rulesets.guide-editor')
 
         <fieldset class="mb-3">
           <legend class="h5">Poin kalkulator</legend>

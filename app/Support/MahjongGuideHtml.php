@@ -4,14 +4,37 @@ namespace App\Support;
 
 class MahjongGuideHtml
 {
-    public static function clean(string $html): string
+    public const TILE_DIRECTORY = 'public/assets/img/mahjong/';
+
+    public static function tileGroups(): array
+    {
+        $groups = [];
+        foreach (['Man' => 'Karakter', 'Pin' => 'Lingkaran', 'Sou' => 'Bambu'] as $prefix => $suit) {
+            foreach (range(1, 9) as $number) {
+                $groups[$suit][$prefix.$number] = $number.' '.$suit;
+            }
+        }
+
+        $groups['Angin'] = ['Ton' => 'Timur', 'Nan' => 'Selatan', 'Shaa' => 'Barat', 'Pei' => 'Utara'];
+        $groups['Naga'] = ['Haku' => 'Naga putih', 'Hatsu' => 'Naga hijau', 'Chun' => 'Naga merah'];
+
+        return $groups;
+    }
+
+    public static function clean(string $html, bool $renderAssetUrls = true): string
     {
         $document = new \DOMDocument();
         $document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $body = $document->getElementsByTagName('body')->item(0);
-        $allowed = explode(' ', 'div h2 h3 h4 p strong b em i small ul ol li table thead tbody tr th td br img a blockquote');
+        $allowed = explode(' ', 'div span h2 h3 h4 p strong b em i small ul ol li table thead tbody tr th td br img a blockquote');
+        $tiles = array_merge(...array_values(self::tileGroups())) + ['Haku-ornate' => 'Naga putih'];
 
         foreach (iterator_to_array($body->getElementsByTagName('*')) as $element) {
+            if ($element->tagName === 'img') {
+                self::normalizeTile($element, $tiles, $renderAssetUrls);
+                continue;
+            }
+
             if (! in_array($element->tagName, $allowed, true)) {
                 $element->parentNode->removeChild($element);
                 continue;
@@ -19,19 +42,12 @@ class MahjongGuideHtml
 
             foreach (iterator_to_array($element->attributes) as $attribute) {
                 $keep = in_array($attribute->name, ['class', 'role', 'aria-label'], true)
-                    || ($element->tagName === 'img' && in_array($attribute->name, ['alt', 'width', 'height', 'loading', 'decoding'], true))
-                    || ($element->tagName === 'img' && $attribute->name === 'src'
-                        && preg_match('~^/public/assets/img/mahjong/[\w-]+\.png$~D', $attribute->value))
                     || ($element->tagName === 'a' && $attribute->name === 'href'
                         && preg_match('~^https?://[^\s]+$~iD', $attribute->value));
 
                 if (! $keep) {
                     $element->removeAttributeNode($attribute);
                 }
-            }
-
-            if ($element->tagName === 'img' && $element->hasAttribute('src')) {
-                $element->setAttribute('src', asset(ltrim($element->getAttribute('src'), '/')));
             }
         }
 
@@ -41,5 +57,35 @@ class MahjongGuideHtml
         }
 
         return $safe;
+    }
+
+    private static function normalizeTile(\DOMElement $element, array $tiles, bool $renderAssetUrls): void
+    {
+        $tile = $element->getAttribute('data-mahjong-tile');
+        if ($tile === '') {
+            $pattern = '~^/'.preg_quote(self::TILE_DIRECTORY, '~').'([\w-]+)\.png$~D';
+            preg_match($pattern, $element->getAttribute('src'), $matches);
+            $tile = $matches[1] ?? '';
+        }
+
+        if (! isset($tiles[$tile])) {
+            $element->parentNode->removeChild($element);
+
+            return;
+        }
+
+        foreach (iterator_to_array($element->attributes) as $attribute) {
+            $element->removeAttributeNode($attribute);
+        }
+
+        $path = self::TILE_DIRECTORY.$tile.'.png';
+        $element->setAttribute('data-mahjong-tile', $tile);
+        $element->setAttribute('class', 'guide-tile');
+        $element->setAttribute('src', $renderAssetUrls ? asset($path) : '/'.$path);
+        $element->setAttribute('alt', $tiles[$tile]);
+        $element->setAttribute('width', '300');
+        $element->setAttribute('height', '400');
+        $element->setAttribute('loading', 'lazy');
+        $element->setAttribute('decoding', 'async');
     }
 }

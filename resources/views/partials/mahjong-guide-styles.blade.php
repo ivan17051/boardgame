@@ -90,7 +90,8 @@
       min-width: max-content;
     }
     .guide-tile {
-      display: block;
+      display: inline-block;
+      vertical-align: middle;
       flex: 0 0 auto;
       width: 2.25rem;
       height: 3rem;
@@ -138,10 +139,6 @@
     }
     .guide-hand-group .guide-tiles {
       gap: 0.12rem;
-    }
-    .guide-hand-group .guide-tile {
-      width: 1.8rem;
-      height: 2.5rem;
     }
     .guide-hand-group small {
       font-size: 0.62rem;

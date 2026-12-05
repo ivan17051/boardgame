@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\MahjongRuleset;
+use App\Support\MahjongGuideHtml;
 use App\Support\MahjongHandCalculator;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class MahjongRulesetController extends Controller
 {
@@ -66,7 +68,11 @@ class MahjongRulesetController extends Controller
 
     private function form(MahjongRuleset $ruleset)
     {
-        return view('mahjong-rulesets.form', ['ruleset' => $ruleset, 'labels' => MahjongHandCalculator::LABELS]);
+        return view('mahjong-rulesets.form', [
+            'ruleset' => $ruleset,
+            'labels' => MahjongHandCalculator::LABELS,
+            'tileGroups' => MahjongGuideHtml::tileGroups(),
+        ]);
     }
 
     private function validateRuleset(Request $request): array
@@ -85,6 +91,14 @@ class MahjongRulesetController extends Controller
             $rules['points.'.$key] = ['required', 'integer', 'between:0,100'];
         }
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+        $validated['guide'] = MahjongGuideHtml::clean($validated['guide'], false);
+        $text = html_entity_decode(strip_tags($validated['guide']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if (! preg_match('/\S/u', $text) && strpos($validated['guide'], '<img ') === false) {
+            throw ValidationException::withMessages(['guide' => 'Isi panduan wajib diisi.']);
+        }
+
+        return $validated;
     }
 }

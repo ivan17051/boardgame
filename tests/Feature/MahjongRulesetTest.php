@@ -23,12 +23,18 @@ class MahjongRulesetTest extends TestCase
             $migration->up();
 
             $seed = MahjongRuleset::query()->sole();
+            $this->actingAs(new User(['role' => 'admin']))
+                ->get(route('mahjong-rulesets.edit', $seed))
+                ->assertOk()
+                ->assertSee('contenteditable="true"', false)
+                ->assertSee('Palet ubin Mahjong')
+                ->assertSee('data-mahjong-tile="Pin1"', false);
             $this->assertStringContainsString('/public/assets/img/mahjong/Pin1.png', $seed->guide);
             $this->assertStringNotContainsString('{{ asset', $seed->guide);
 
             $payload = [
                 'title' => 'Aturan klub',
-                'guide' => '<h2>Panduan klub</h2><p onclick="alert(1)">Isi panduan</p><script>alert(2)</script>',
+                'guide' => '<h2>Panduan klub</h2><p onclick="alert(1)">Isi panduan <img data-mahjong-tile="Pin1" src="https://example.com/image.png" width="900" style="height:1px" alt="Custom"></p><script>alert(2)</script>',
                 'published' => false,
                 'points' => array_fill_keys(array_keys($seed->points), 0),
                 'ron_multiplier' => 2,
@@ -44,6 +50,10 @@ class MahjongRulesetTest extends TestCase
                 ->assertRedirect(route('mahjong-rulesets.index'));
 
             $ruleset = MahjongRuleset::query()->where('title', $payload['title'])->sole();
+            $this->assertStringContainsString('src="/public/assets/img/mahjong/Pin1.png"', $ruleset->guide);
+            $this->assertStringContainsString('alt="1 Lingkaran" width="300" height="400"', $ruleset->guide);
+            $this->assertStringNotContainsString('example.com', $ruleset->guide);
+            $this->assertStringNotContainsString('style=', $ruleset->guide);
             $calculate = route('public.mahjong-rulesets.calculate', $ruleset);
             $hand = [
                 'tiles' => '1m 2m 3m, 2p 3p 4p, 6s 7s 8s, ton ton ton, 5p 5p',
@@ -83,6 +93,7 @@ class MahjongRulesetTest extends TestCase
             $this->get(route('guest.mahjong-score.index'))
                 ->assertOk()
                 ->assertSee('Panduan klub')
+                ->assertSee('data-mahjong-tile="Pin1"', false)
                 ->assertDontSee('onclick="alert(1)"', false)
                 ->assertDontSee('alert(2)');
 
