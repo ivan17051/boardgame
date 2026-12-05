@@ -147,6 +147,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
 
     Route::middleware('admin')->group(function () {
+        Route::post('/mahjong-rulesets/preview-score', [MahjongRulesetController::class, 'previewScore'])
+            ->name('mahjong-rulesets.preview-score');
+        Route::post('/mahjong-rulesets/{mahjongRuleset}/duplicate', [MahjongRulesetController::class, 'duplicate'])
+            ->name('mahjong-rulesets.duplicate');
         Route::resource('mahjong-rulesets', MahjongRulesetController::class)
             ->except('show')
             ->parameters(['mahjong-rulesets' => 'mahjongRuleset']);

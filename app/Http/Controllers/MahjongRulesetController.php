@@ -46,10 +46,32 @@ class MahjongRulesetController extends Controller
         return redirect()->route('mahjong-rulesets.index')->with('success', 'Aturan Mahjong dihapus.');
     }
 
+    public function duplicate(MahjongRuleset $mahjongRuleset)
+    {
+        $draft = $mahjongRuleset->replicate();
+        $draft->title = mb_substr($draft->title, 0, 246).' (Salin)';
+        $draft->published = false;
+        $draft->save();
+
+        return redirect()->route('mahjong-rulesets.edit', $draft)->with('success', 'Salinan tersimpan sebagai draf.');
+    }
+
+    public function previewScore(Request $request)
+    {
+        $settings = $request->validate($this->scoringRules());
+
+        return response()->json(MahjongHandCalculator::score(new MahjongRuleset($settings), $this->validateHand($request)));
+    }
+
     public function calculate(Request $request, MahjongRuleset $mahjongRuleset)
     {
         abort_unless($mahjongRuleset->published, 404);
 
+        return response()->json(MahjongHandCalculator::score($mahjongRuleset, $this->validateHand($request)));
+    }
+
+    private function validateHand(Request $request): array
+    {
         $input = $request->validate([
             'tiles' => ['required', 'string', 'max:200'],
             'winner' => ['required', 'integer', 'between:1,4'],
@@ -63,7 +85,7 @@ class MahjongRulesetController extends Controller
         $input['winner'] = (int) $input['winner'];
         $input['discarder'] = isset($input['discarder']) ? (int) $input['discarder'] : null;
 
-        return response()->json(MahjongHandCalculator::score($mahjongRuleset, $input));
+        return $input;
     }
 
     private function form(MahjongRuleset $ruleset)
@@ -75,13 +97,10 @@ class MahjongRulesetController extends Controller
         ]);
     }
 
-    private function validateRuleset(Request $request): array
+    private function scoringRules(): array
     {
         $keys = array_keys(MahjongHandCalculator::LABELS);
         $rules = [
-            'title' => ['required', 'string', 'max:255'],
-            'guide' => ['required', 'string', 'max:250000'],
-            'published' => ['required', 'boolean'],
             'ron_multiplier' => ['required', 'integer', 'between:1,10'],
             'tsumo_multiplier' => ['required', 'integer', 'between:1,10'],
             'points' => ['required', 'array:'.implode(',', $keys)],
@@ -91,7 +110,16 @@ class MahjongRulesetController extends Controller
             $rules['points.'.$key] = ['required', 'integer', 'between:0,100'];
         }
 
-        $validated = $request->validate($rules);
+        return $rules;
+    }
+
+    private function validateRuleset(Request $request): array
+    {
+        $validated = $request->validate($this->scoringRules() + [
+            'title' => ['required', 'string', 'max:255'],
+            'guide' => ['required', 'string', 'max:250000'],
+            'published' => ['required', 'boolean'],
+        ]);
         $validated['guide'] = MahjongGuideHtml::clean($validated['guide'], false);
         $text = html_entity_decode(strip_tags($validated['guide']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 

@@ -17,7 +17,7 @@ class GuestRentalMahjongScoreController extends Controller
         $token = $this->tokenFromRequest($request);
 
         return view('guest.mahjong-score', [
-            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide']),
+            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide', 'points', 'ron_multiplier', 'tsumo_multiplier']),
             'initialToken' => $token,
         ]);
     }

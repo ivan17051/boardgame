@@ -28,13 +28,15 @@ class MahjongRulesetTest extends TestCase
                 ->assertOk()
                 ->assertSee('contenteditable="true"', false)
                 ->assertSee('Palet ubin Mahjong')
+                ->assertSee('Buat contoh ubin')
+                ->assertSee('Pratinjau ponsel')
                 ->assertSee('data-mahjong-tile="Pin1"', false);
             $this->assertStringContainsString('/public/assets/img/mahjong/Pin1.png', $seed->guide);
             $this->assertStringNotContainsString('{{ asset', $seed->guide);
 
             $payload = [
                 'title' => 'Aturan klub',
-                'guide' => '<h2>Panduan klub</h2><p onclick="alert(1)">Isi panduan <img data-mahjong-tile="Pin1" src="https://example.com/image.png" width="900" style="height:1px" alt="Custom"></p><script>alert(2)</script>',
+                'guide' => '<h2>Panduan klub</h2><p onclick="alert(1)">Isi panduan <img data-mahjong-tile="Pin1" src="https://example.com/image.png" width="900" style="height:1px" alt="Custom"></p><div data-guide-points="1">Placeholder</div><script>alert(2)</script>',
                 'published' => false,
                 'points' => array_fill_keys(array_keys($seed->points), 0),
                 'ron_multiplier' => 2,
@@ -80,6 +82,11 @@ class MahjongRulesetTest extends TestCase
             $payload['points']['pong_outside'] = 8;
             $this->put(route('mahjong-rulesets.update', $ruleset), $payload)->assertRedirect();
             $this->postJson($calculate, $hand)->assertOk()->assertJsonPath('total', 9);
+            $preview = $hand + $payload;
+            $preview['points']['pong_outside'] = 20;
+            $this->postJson(route('mahjong-rulesets.preview-score'), $preview)
+                ->assertOk()->assertJsonPath('total', 21);
+            $this->assertEquals(8, $ruleset->fresh()->points['pong_outside']);
             $this->postJson($calculate, array_merge($hand, ['method' => 'tsumo']))
                 ->assertOk()
                 ->assertJsonPath('scores.1', 27)
@@ -93,9 +100,17 @@ class MahjongRulesetTest extends TestCase
             $this->get(route('guest.mahjong-score.index'))
                 ->assertOk()
                 ->assertSee('Panduan klub')
+                ->assertSee('data-point="pong_outside">8</td>', false)
                 ->assertSee('data-mahjong-tile="Pin1"', false)
                 ->assertDontSee('onclick="alert(1)"', false)
                 ->assertDontSee('alert(2)');
+
+            $response = $this->post(route('mahjong-rulesets.duplicate', $ruleset));
+            $copy = MahjongRuleset::query()->where('title', 'Aturan klub (Salin)')->sole();
+            $response->assertRedirect(route('mahjong-rulesets.edit', $copy));
+            $this->assertFalse($copy->published);
+            $this->assertSame($ruleset->fresh()->guide, $copy->guide);
+            $this->assertSame($ruleset->fresh()->points, $copy->points);
 
             $this->delete(route('mahjong-rulesets.destroy', $ruleset))
                 ->assertRedirect(route('mahjong-rulesets.index'));

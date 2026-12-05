@@ -14,7 +14,10 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" data-command="insertOrderedList">Daftar nomor</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-command="undo">Urungkan</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-command="redo">Ulangi</button>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="guideInsertPoints">Sisipkan tabel poin</button>
   </div>
+
+  @include('mahjong-rulesets.guide-example-builder')
 
   <details class="mb-2" id="guideTilePalette">
     <summary>Palet ubin Mahjong</summary>
@@ -38,6 +41,12 @@
   <div id="guideEditor" class="guide-card mahjong-guide-editor" contenteditable="true"
        role="textbox" aria-multiline="true" aria-labelledby="guideLabel" aria-describedby="guideHelp">{!! $guideHtml !!}</div>
   <input type="hidden" id="guide" name="guide" value="{{ $guideHtml }}">
+  <details id="guideMobilePreview">
+    <summary>Pratinjau ponsel</summary>
+    <article class="guide-card mt-2" style="max-width: 360px" data-mobile-guide></article>
+  </details>
+  <template id="guidePointsBlock">{!! \App\Support\MahjongGuideHtml::POINTS_BLOCK !!}</template>
+  <template id="guidePointsTable">@include('partials.mahjong-guide-points')</template>
 </div>
 
 @push('styles')
@@ -61,7 +70,35 @@
     const palette = document.getElementById('guideTilePalette');
     let caret;
 
-    const sync = () => { field.value = editor.innerHTML; };
+    const mobile = document.getElementById('guideMobilePreview');
+    const pointsTemplate = document.getElementById('guidePointsTable');
+    const builder = document.getElementById('guideExampleBuilder');
+
+    function updateMobile() {
+      if (!mobile.open) return;
+      const article = mobile.querySelector('[data-mobile-guide]');
+      const heading = document.createElement('h2');
+      heading.textContent = field.form.elements.title.value;
+      article.replaceChildren(heading, ...Array.from(editor.childNodes, (node) => node.cloneNode(true)));
+      article.querySelectorAll('[data-guide-points]').forEach((marker) => {
+        const table = pointsTemplate.content.cloneNode(true);
+        table.querySelectorAll('[data-point], [data-multiplier]').forEach((cell) => {
+          const name = cell.dataset.multiplier || 'points[' + cell.dataset.point + ']';
+          cell.textContent = field.form.elements[name].value;
+        });
+        marker.replaceWith(table);
+      });
+    }
+
+    function sync() {
+      field.value = editor.innerHTML;
+      updateMobile();
+    }
+
+    mobile.addEventListener('toggle', updateMobile);
+    field.form.addEventListener('input', (event) => {
+      if (!editor.contains(event.target)) updateMobile();
+    });
 
     document.addEventListener('selectionchange', () => {
       const selection = window.getSelection();
@@ -99,15 +136,26 @@
       sync();
     });
 
+    function insertAtCaret(html) {
+      focusEditor().collapseToEnd();
+      document.execCommand('insertHTML', false, html);
+      sync();
+    }
+
+    document.getElementById('guideInsertPoints').addEventListener('click', () => {
+      insertAtCaret(document.getElementById('guidePointsBlock').innerHTML + '<p><br></p>');
+    });
+
+    const addExampleTile = setupExampleBuilder(builder, palette, field.form, insertAtCaret);
     palette.addEventListener('click', (event) => {
       const tile = event.target.closest('button')?.querySelector('img');
       if (!tile) return;
 
-      // Insert at the cursor without overwriting selected text.
-      const selection = focusEditor();
-      selection.collapseToEnd();
-      document.execCommand('insertHTML', false, tile.outerHTML);
-      sync();
+      if (builder.open) {
+        addExampleTile(tile);
+      } else {
+        insertAtCaret(tile.outerHTML);
+      }
     });
 
     editor.addEventListener('paste', (event) => {
@@ -118,6 +166,8 @@
     editor.addEventListener('drop', (event) => event.preventDefault());
     editor.addEventListener('input', sync);
     field.form.addEventListener('submit', sync);
+
+    @include('mahjong-rulesets.guide-example-script')
   })();
 </script>
 @endpush

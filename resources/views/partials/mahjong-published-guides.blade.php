@@ -10,7 +10,11 @@
     @endif
     <article class="score-card guide-card mb-3" data-guide-id="{{ $ruleset->id }}" @if(!$loop->first) hidden @endif>
       <h2>{{ $ruleset->title }}</h2>
-      {!! \App\Support\MahjongGuideHtml::clean($ruleset->guide) !!}
+      {!! str_replace(
+          \App\Support\MahjongGuideHtml::POINTS_BLOCK,
+          view('partials.mahjong-guide-points', ['ruleset' => $ruleset])->render(),
+          \App\Support\MahjongGuideHtml::clean($ruleset->guide)
+      ) !!}
     </article>
   @empty
     <p>Belum ada panduan Mahjong yang terbit.</p>

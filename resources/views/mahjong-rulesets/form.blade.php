@@ -32,7 +32,7 @@
 
         <fieldset class="mb-3">
           <legend class="h5">Poin kalkulator</legend>
-          <p class="form-text">Isi 0 jika set atau bonus tidak memberi poin. Perbarui isi panduan jika tabel atau contoh skornya berubah.</p>
+          <p class="form-text">Isi 0 jika set atau bonus tidak memberi poin. Tabel poin otomatis mengikuti nilai yang disimpan. Perbarui contoh skor yang ditulis manual bila nilainya berubah.</p>
           <div class="row g-3">
             @foreach ($labels as $key => $label)
               <div class="col-6 col-md-4">
@@ -60,6 +60,10 @@
     </form>
 
     @if ($ruleset->exists)
+      <form method="post" action="{{ route('mahjong-rulesets.duplicate', $ruleset) }}" class="mb-2">
+        @csrf
+        <button type="submit" class="btn btn-outline-primary">Salin sebagai draf</button>
+      </form>
       <form method="post" action="{{ route('mahjong-rulesets.destroy', $ruleset) }}" class="mb-4" onsubmit="return confirm('Hapus aturan Mahjong ini?')">
         @csrf
         @method('DELETE')

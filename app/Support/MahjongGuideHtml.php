@@ -4,6 +4,8 @@ namespace App\Support;
 
 class MahjongGuideHtml
 {
+    public const POINTS_BLOCK = '<div data-guide-points="1" contenteditable="false">Tabel poin otomatis</div>';
+
     public const TILE_DIRECTORY = 'public/assets/img/mahjong/';
 
     public static function tileGroups(): array
@@ -42,12 +44,22 @@ class MahjongGuideHtml
 
             foreach (iterator_to_array($element->attributes) as $attribute) {
                 $keep = in_array($attribute->name, ['class', 'role', 'aria-label'], true)
+                    || ($element->tagName === 'div' && $attribute->name === 'data-guide-points')
                     || ($element->tagName === 'a' && $attribute->name === 'href'
                         && preg_match('~^https?://[^\s]+$~iD', $attribute->value));
 
                 if (! $keep) {
                     $element->removeAttributeNode($attribute);
                 }
+            }
+        }
+
+        foreach (iterator_to_array($body->getElementsByTagName('div')) as $element) {
+            if ($element->getAttribute('data-guide-points') === '1') {
+                $marker = $document->createElement('div', 'Tabel poin otomatis');
+                $marker->setAttribute('data-guide-points', '1');
+                $marker->setAttribute('contenteditable', 'false');
+                $element->parentNode->replaceChild($marker, $element);
             }
         }
 

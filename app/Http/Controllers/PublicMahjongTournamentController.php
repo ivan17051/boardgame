@@ -22,7 +22,7 @@ class PublicMahjongTournamentController extends Controller
         $result = BornpadelMahjongTournaments::fetch($status);
 
         return view('public.mahjong-tournaments', [
-            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide']),
+            'mahjongRulesets' => MahjongRuleset::query()->where('published', true)->orderBy('id')->get(['id', 'title', 'guide', 'points', 'ron_multiplier', 'tsumo_multiplier']),
             'tournaments' => $result['items'],
             'error' => $result['error'],
             'statusFilter' => $status,
