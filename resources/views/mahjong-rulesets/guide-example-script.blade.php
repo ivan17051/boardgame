@@ -1,9 +1,14 @@
-function setupExampleBuilder(builder, palette, form, insertAtCaret) {
+function setupExampleBuilder(builder, form, saveExample) {
   const caption = builder.querySelector('#guideExampleCaption');
   const insert = builder.querySelector('#guideInsertExample');
   const scoring = builder.querySelector('#guideExampleScoring');
   const calculate = builder.querySelector('#guidePreviewScore');
   const method = builder.querySelector('#guideScoreMethod');
+  const scoreEnabled = builder.querySelector('#guideEnableScore');
+  const winner = builder.querySelector('#guideScoreWinner');
+  const discarder = builder.querySelector('#guideScoreDiscarder');
+  const closed = builder.querySelector('#guideScoreClosed');
+  const flowers = Array.from(builder.querySelectorAll('[data-preview-flower]'));
   const status = builder.querySelector('#guideExampleStatus');
   const pointFields = Array.from(form.querySelectorAll('[name^="points["]'));
   let requestVersion = 0;
@@ -14,49 +19,43 @@ function setupExampleBuilder(builder, palette, form, insertAtCaret) {
     insert.disabled = !valid;
     calculate.disabled = !complete;
     scoring.hidden = !full;
+    scoreEnabled.disabled = !full;
   });
-  builder.addEventListener('toggle', () => {
-    if (builder.open) palette.open = true;
-  });
-
   function scoreContext() {
     return {
       method: method.value,
-      winner: builder.querySelector('#guideScoreWinner').value,
-      discarder: builder.querySelector('#guideScoreDiscarder').value,
-      closed: builder.querySelector('#guideScoreClosed').checked,
-      flowers: Array.from(builder.querySelectorAll('[data-preview-flower]:checked'), (flower) => flower.value),
+      winner: winner.value,
+      discarder: discarder.value,
+      closed: closed.checked,
+      flowers: flowers.filter((flower) => flower.checked).map((flower) => flower.value),
     };
   }
 
   insert.addEventListener('click', () => {
-    const example = document.createElement('div');
-    example.className = 'guide-example';
-    if (!scoring.hidden) example.dataset.guideScore = JSON.stringify(scoreContext());
-    if (caption.value.trim()) {
-      const text = document.createElement('p');
-      text.className = 'example-caption';
-      text.textContent = caption.value.trim();
-      example.append(text);
-    }
-    const hand = document.createElement('div');
-    hand.className = 'guide-winning-hand';
-    tileInput.groupedTiles().forEach((tilesInGroup) => {
-      const group = document.createElement('div');
-      group.className = 'guide-tiles';
-      group.append(...tilesInGroup.map((tile) => tile.cloneNode()));
-      hand.append(group);
+    saveExample({
+      caption: caption.value.trim(),
+      groups: tileInput.groupedTiles().map((group) => group.map((tile) => tile.dataset.mahjongTile)),
+      score: !scoring.hidden && scoreEnabled.checked ? scoreContext() : null,
     });
-    example.append(hand);
-    insertAtCaret(example.outerHTML + '<p><br></p>');
-    builder.open = false;
-    tileInput.reset();
-    caption.value = '';
   });
 
-  method.addEventListener('change', () => {
+  function showDiscarder() {
     builder.querySelector('#guideScoreDiscarderGroup').hidden = method.value !== 'ron';
-  });
+  }
+
+  function setContext(context) {
+    scoreEnabled.checked = Boolean(context);
+    method.value = context?.method || 'tsumo';
+    winner.value = context?.winner || '1';
+    discarder.value = context?.discarder || '2';
+    closed.checked = Boolean(context?.closed);
+    flowers.forEach((flower) => {
+      flower.checked = (context?.flowers || []).map(String).includes(flower.value);
+    });
+    showDiscarder();
+  }
+
+  method.addEventListener('change', showDiscarder);
 
   form.addEventListener('input', (event) => {
     if (builder.contains(event.target) || pointFields.includes(event.target)
@@ -92,5 +91,17 @@ function setupExampleBuilder(builder, palette, form, insertAtCaret) {
     }
   });
 
-  return (tile) => tileInput.add(tile);
+  return {
+    add: tileInput.add,
+    load(example, images) {
+      caption.value = example.caption || '';
+      setContext(example.score);
+      tileInput.load(example.groups.map((group) => group.map((tile) => images.get(tile))));
+    },
+    reset() {
+      caption.value = '';
+      setContext(null);
+      tileInput.resetPreset();
+    },
+  };
 }

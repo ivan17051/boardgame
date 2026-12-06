@@ -164,3 +164,8 @@
       font-weight: 700;
       margin: 0 0 0.75rem;
     }
+
+    .mahjong-guide-text {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }

@@ -3,8 +3,10 @@
   <div class="border rounded p-3 mt-2">
     @include('partials.mahjong-tile-input', ['inputId' => 'guideExampleTiles', 'allowPartial' => true])
     <label for="guideExampleCaption" class="form-label">Keterangan (opsional)</label>
-    <input id="guideExampleCaption" class="form-control mb-2" maxlength="255">
-    <button type="button" class="btn btn-sm btn-outline-primary" id="guideInsertExample">Sisipkan contoh</button>
+    <input id="guideExampleCaption" class="form-control mb-2" maxlength="1000">
+    <button type="button" class="btn btn-sm btn-outline-primary" id="guideInsertExample">Terapkan contoh</button>
+
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="guideCancelExample">Batal</button>
 
     <div id="guideExampleScoring" class="border-top mt-3 pt-3" hidden>
       <p class="small">Contoh yang diterbitkan dihitung dari poin aturan yang disimpan. Gunakan pratinjau untuk mencoba perubahan sebelum menyimpan.</p>

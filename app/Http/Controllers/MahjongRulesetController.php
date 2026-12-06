@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\MahjongRuleset;
+use App\Support\MahjongGuide;
 use App\Support\MahjongGuideHtml;
 use App\Support\MahjongHandCalculator;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class MahjongRulesetController extends Controller
 {
@@ -56,6 +56,17 @@ class MahjongRulesetController extends Controller
         return redirect()->route('mahjong-rulesets.edit', $draft)->with('success', 'Salinan tersimpan sebagai draf.');
     }
 
+    public function previewGuide(Request $request)
+    {
+        $attributes = $this->validateRuleset($request);
+        $ruleset = new MahjongRuleset($attributes);
+
+        return view('partials.mahjong-guide-content', [
+            'ruleset' => $ruleset,
+            'guide' => MahjongGuide::read($ruleset->guide),
+        ]);
+    }
+
     public function previewScore(Request $request)
     {
         $settings = $request->validate($this->scoringRules());
@@ -75,7 +86,8 @@ class MahjongRulesetController extends Controller
         return view('mahjong-rulesets.form', [
             'ruleset' => $ruleset,
             'labels' => MahjongHandCalculator::LABELS,
-            'tileGroups' => MahjongGuideHtml::tileGroups(),
+            'tileGroups' => MahjongGuideHtml::tileGroups() + ['Varian ubin' => ['Haku-ornate' => 'Naga putih']],
+            'guide' => MahjongGuide::read($ruleset->guide),
         ]);
     }
 
@@ -102,12 +114,10 @@ class MahjongRulesetController extends Controller
             'guide' => ['required', 'string', 'max:250000'],
             'published' => ['required', 'boolean'],
         ]);
-        $validated['guide'] = MahjongGuideHtml::clean($validated['guide'], false);
-        $text = html_entity_decode(strip_tags($validated['guide']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        if (! preg_match('/\S/u', $text) && strpos($validated['guide'], '<img ') === false) {
-            throw ValidationException::withMessages(['guide' => 'Isi panduan wajib diisi.']);
-        }
+        $validated['guide'] = json_encode(
+            MahjongGuide::validate($validated['guide'], new MahjongRuleset($validated)),
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
 
         return $validated;
     }

@@ -6,7 +6,7 @@ function setupMahjongTileInput(root, onChange) {
   let selected;
 
   function validExample() {
-    if (groups.length > 1) return true;
+    if (groups.length > 1 || type.selectedOptions[0].hasAttribute('data-existing')) return true;
     const codes = tiles.map(tileCode);
     if (!type.selectedOptions[0].hasAttribute('data-sequence')) {
       return codes.every((code) => code === codes[0]);
@@ -19,7 +19,7 @@ function setupMahjongTileInput(root, onChange) {
 
   function render() {
     const complete = tiles.every(Boolean);
-    onChange({ complete, valid: complete && validExample(), full: groups.length > 1 });
+    onChange({ complete, valid: complete && validExample(), full: groups.length === 5 || groups.length === 7 });
     slots.replaceChildren();
 
     let index = 0;
@@ -122,7 +122,22 @@ function setupMahjongTileInput(root, onChange) {
 
   reset();
   return {
-    reset,
+    resetPreset() {
+      type.querySelector('[data-existing]')?.remove();
+      type.selectedIndex = 0;
+      reset();
+    },
+    load(existing) {
+      type.querySelector('[data-existing]')?.remove();
+      const option = new Option('Susunan tersimpan', existing.map((group) => group.length).join(', '));
+      option.dataset.existing = '';
+      type.prepend(option);
+      option.selected = true;
+      groups = existing.map((group) => group.length);
+      tiles = existing.flat();
+      selected = 0;
+      render();
+    },
     groupedTiles,
     codes: () => groupedTiles().map((group) => group.map(tileCode).join(' ')).join(', '),
     add(tile) {

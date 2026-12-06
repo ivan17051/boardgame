@@ -2,13 +2,8 @@
 
 namespace App\Support;
 
-use App\Models\MahjongRuleset;
-use Illuminate\Validation\ValidationException;
-
 class MahjongGuideHtml
 {
-    public const POINTS_BLOCK = '<div data-guide-points="1" contenteditable="false">Tabel poin otomatis</div>';
-
     public const TILE_DIRECTORY = 'public/assets/img/mahjong/';
 
     public static function tileGroups(): array
@@ -33,114 +28,148 @@ class MahjongGuideHtml
         return $suit ? substr($tile, 3).$suit : strtolower($tile === 'Haku-ornate' ? 'Haku' : $tile);
     }
 
-    public static function clean(string $html, bool $renderAssetUrls = true, ?MahjongRuleset $ruleset = null): string
+    public static function tiles(): array
+    {
+        return array_merge(...array_values(self::tileGroups())) + ['Haku-ornate' => 'Naga putih'];
+    }
+
+    public static function import(string $html): array
     {
         $document = new \DOMDocument();
         $document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        $body = $document->getElementsByTagName('body')->item(0);
-        $allowed = explode(' ', 'div span h2 h3 h4 p strong b em i small ul ol li table thead tbody tr th td br img a blockquote');
-        $tiles = array_merge(...array_values(self::tileGroups())) + ['Haku-ornate' => 'Naga putih'];
-
-        foreach (iterator_to_array($body->getElementsByTagName('*')) as $element) {
-            if ($element->tagName === 'img') {
-                self::normalizeTile($element, $tiles, $renderAssetUrls);
-                continue;
-            }
-
-            if (! in_array($element->tagName, $allowed, true)) {
-                $element->parentNode->removeChild($element);
-                continue;
-            }
-
-            foreach (iterator_to_array($element->attributes) as $attribute) {
-                $keep = in_array($attribute->name, ['class', 'role', 'aria-label'], true)
-                    || ($element->tagName === 'div' && in_array($attribute->name, ['data-guide-points', 'data-guide-score'], true))
-                    || ($element->tagName === 'a' && $attribute->name === 'href'
-                        && preg_match('~^https?://[^\s]+$~iD', $attribute->value));
-
-                if (! $keep) {
-                    $element->removeAttributeNode($attribute);
-                }
-            }
-        }
-
-        foreach (iterator_to_array($body->getElementsByTagName('div')) as $element) {
-            if ($element->getAttribute('data-guide-points') === '1') {
-                $marker = $document->createElement('div', 'Tabel poin otomatis');
-                $marker->setAttribute('data-guide-points', '1');
-                $marker->setAttribute('contenteditable', 'false');
-                $element->parentNode->replaceChild($marker, $element);
-            } elseif ($ruleset && $element->hasAttribute('data-guide-score')) {
-                self::appendScore($element, $ruleset);
-            }
-        }
-
-        $safe = '';
-        foreach ($body->childNodes as $node) {
-            $safe .= $document->saveHTML($node);
-        }
-
-        return $safe;
-    }
-
-    private static function appendScore(\DOMElement $example, MahjongRuleset $ruleset): void
-    {
-        $document = $example->ownerDocument;
         $xpath = new \DOMXPath($document);
-        $groups = [];
-        foreach ($xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " guide-winning-hand ")]/div', $example) as $group) {
-            $tiles = [];
-            foreach ($xpath->query('./img[@data-mahjong-tile]', $group) as $tile) {
-                $tiles[] = self::tileCode($tile->getAttribute('data-mahjong-tile'));
-            }
-            $groups[] = implode(' ', $tiles);
-        }
+        $examples = [];
+        $lines = [];
+        self::readChildren($xpath->query('/html/body')->item(0), $xpath, $lines, $examples);
 
-        $context = json_decode($example->getAttribute('data-guide-score'), true);
-        $context = is_array($context) ? $context : [];
-        $context['tiles'] = implode(', ', $groups);
-
-        try {
-            $input = MahjongHandCalculator::validateInput($context);
-            $score = MahjongHandCalculator::score($ruleset, $input);
-            $line = $score['summary'];
-        } catch (ValidationException $exception) {
-            $line = 'Poin contoh tidak dapat dihitung.';
-        }
-
-        $paragraph = $document->createElement('p');
-        $paragraph->setAttribute('class', 'example-score mb-0');
-        $paragraph->appendChild($document->createTextNode($line));
-        $example->appendChild($paragraph);
+        return [
+            'intro' => array_shift($lines) ?? '',
+            'instructions' => implode("\n\n", $lines),
+            'examples' => $examples,
+        ];
     }
 
-    private static function normalizeTile(\DOMElement $element, array $tiles, bool $renderAssetUrls): void
+    private static function readChildren(\DOMElement $parent, \DOMXPath $xpath, array &$lines, array &$examples): void
     {
-        $tile = $element->getAttribute('data-mahjong-tile');
-        if ($tile === '') {
-            $pattern = '~^/'.preg_quote(self::TILE_DIRECTORY, '~').'([\w-]+)\.png$~D';
-            preg_match($pattern, $element->getAttribute('src'), $matches);
-            $tile = $matches[1] ?? '';
+        $tiles = self::tiles();
+        foreach ($parent->childNodes as $element) {
+            if ($element instanceof \DOMText) {
+                if (trim($element->textContent) !== '') {
+                    $lines[] = trim($element->textContent);
+                }
+                continue;
+            }
+
+            if (! $element instanceof \DOMElement || in_array($element->tagName, ['script', 'style', 'template'], true)) {
+                continue;
+            }
+
+            $class = ' '.preg_replace('/\s+/', ' ', trim($element->getAttribute('class'))).' ';
+            if (strpos($class, ' guide-example ') !== false || strpos($class, ' guide-meld ') !== false
+                || $element->hasAttribute('data-guide-score')) {
+                $caption = self::text($xpath->query('./h2|./h3|./h4|./p[not(contains(@class, "example-score"))]|./span', $element));
+                $hands = iterator_to_array($xpath->query('.//div[contains(concat(" ", normalize-space(@class), " "), " guide-winning-hand ")]', $element));
+                foreach ($hands ?: [$element] as $hand) {
+                    $groups = [];
+                    $rows = iterator_to_array($xpath->query('.//div[contains(concat(" ", normalize-space(@class), " "), " guide-tiles ")]', $hand));
+                    foreach ($rows ?: [$hand] as $row) {
+                        $group = [];
+                        foreach ($xpath->query('.//img', $row) as $image) {
+                            $tile = self::legacyTile($image);
+                            if (isset($tiles[$tile])) {
+                                $group[] = $tile;
+                            }
+                        }
+                        $groups = array_merge($groups, array_chunk($group, 4));
+                    }
+                    if ($groups) {
+                        $context = self::legacyScore($element, $xpath);
+                        $label = count($hands) > 1 ? trim($hand->getAttribute('aria-label')) : '';
+                        $examples[] = ['caption' => implode("\n", array_filter([$caption, $label])), 'groups' => $groups,
+                            'score' => is_array($context) ? $context : null];
+                    }
+                }
+                continue;
+            }
+
+            if ($element->tagName === 'img') {
+                $tile = self::legacyTile($element);
+                if (isset($tiles[$tile])) {
+                    $examples[] = ['caption' => $element->getAttribute('alt'), 'groups' => [[$tile]], 'score' => null];
+                }
+                continue;
+            }
+
+            if ($element->tagName === 'ul'
+                && trim($xpath->evaluate('string(preceding-sibling::*[1][self::h3])', $element)) === 'Pembayaran saat menang') {
+                continue;
+            }
+
+            if ($element->tagName === 'table') {
+                $heading = trim($xpath->evaluate('string(preceding::h3[1])', $element));
+                if ($heading === 'Nilai set') {
+                    continue;
+                }
+                foreach ($xpath->query('.//tr', $element) as $row) {
+                    $cells = $xpath->query('./th|./td', $row);
+                    if ($heading === 'Bonus pola khusus' && $cells->length === 3) {
+                        if ($cells->item(0)->tagName === 'td') {
+                            $lines[] = trim($cells->item(0)->textContent).': '.trim($cells->item(2)->textContent);
+                        }
+                    } else {
+                        $lines[] = self::text($cells, ' | ');
+                    }
+                }
+                continue;
+            }
+
+            if (in_array($element->tagName, ['p', 'h2', 'h3', 'h4', 'li', 'blockquote'], true)
+                && $element->getElementsByTagName('img')->length === 0) {
+                $text = trim(preg_replace('/\s+/u', ' ', $element->textContent));
+                $text = preg_replace('/\b1 base point\b/', 'nilai dasar', $text);
+                if ($text !== '') {
+                    $lines[] = $element->tagName === 'li' ? '- '.$text : $text;
+                }
+                continue;
+            }
+
+            self::readChildren($element, $xpath, $lines, $examples);
+        }
+    }
+
+    private static function text(\DOMNodeList $nodes, string $separator = "\n"): string
+    {
+        return implode($separator, array_map(function ($node) {
+            return trim(preg_replace('/\s+/u', ' ', $node->textContent));
+        }, iterator_to_array($nodes)));
+    }
+
+    private static function legacyScore(\DOMElement $example, \DOMXPath $xpath): ?array
+    {
+        $score = json_decode($example->getAttribute('data-guide-score'), true);
+        if (is_array($score)) {
+            return $score;
         }
 
-        if (! isset($tiles[$tile])) {
-            $element->parentNode->removeChild($element);
+        $heading = trim($xpath->evaluate('string(./h4[1])', $example));
+        $scoreLine = $xpath->query('./p[contains(@class, "example-score")]', $example)->item(0);
+        if ($scoreLine && in_array($heading, ['Ron / Hu', 'Tsumo / Zi Mo'], true)) {
+            $ron = $heading === 'Ron / Hu';
 
-            return;
+            return ['method' => $ron ? 'ron' : 'tsumo', 'winner' => 1, 'discarder' => 2, 'closed' => ! $ron, 'flowers' => []];
         }
 
-        foreach (iterator_to_array($element->attributes) as $attribute) {
-            $element->removeAttributeNode($attribute);
+        return null;
+    }
+
+    private static function legacyTile(\DOMElement $image): string
+    {
+        if ($image->hasAttribute('data-mahjong-tile')) {
+            return $image->getAttribute('data-mahjong-tile');
         }
 
-        $path = self::TILE_DIRECTORY.$tile.'.png';
-        $element->setAttribute('data-mahjong-tile', $tile);
-        $element->setAttribute('class', 'guide-tile');
-        $element->setAttribute('src', $renderAssetUrls ? asset($path) : '/'.$path);
-        $element->setAttribute('alt', $tiles[$tile]);
-        $element->setAttribute('width', '300');
-        $element->setAttribute('height', '400');
-        $element->setAttribute('loading', 'lazy');
-        $element->setAttribute('decoding', 'async');
+        preg_match('~(?:^|/)public/assets/img/mahjong/([\w-]+)\.png~', $image->getAttribute('src'), $match);
+
+        return $match[1] ?? '';
     }
 }

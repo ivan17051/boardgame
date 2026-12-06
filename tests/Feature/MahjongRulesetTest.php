@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MahjongRuleset;
 use App\Models\User;
+use App\Support\MahjongGuide;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -26,7 +27,8 @@ class MahjongRulesetTest extends TestCase
             $this->actingAs(new User(['role' => 'admin']))
                 ->get(route('mahjong-rulesets.edit', $seed))
                 ->assertOk()
-                ->assertSee('contenteditable="true"', false)
+                ->assertSee('id="guideIntro"', false)
+                ->assertDontSee('contenteditable="true"', false)
                 ->assertSee('Palet ubin Mahjong')
                 ->assertSee('Buat contoh ubin')
                 ->assertSee('Pratinjau ponsel')
@@ -34,9 +36,29 @@ class MahjongRulesetTest extends TestCase
             $this->assertStringContainsString('/public/assets/img/mahjong/Pin1.png', $seed->guide);
             $this->assertStringNotContainsString('{{ asset', $seed->guide);
 
+            $import = MahjongGuide::read($seed->guide);
+            $this->assertStringContainsString('Giliran berjalan', $import['instructions']);
+            $this->assertGreaterThan(20, count($import['examples']));
+            $this->assertStringContainsString('13 Rakyat', implode(' ', array_column($import['examples'], 'caption')));
+            $this->assertCount(2, array_filter(array_column($import['examples'], 'score')));
+            $this->putJson(route('mahjong-rulesets.update', $seed), [
+                'title' => $seed->title,
+                'published' => true,
+                'guide' => json_encode($import),
+                'points' => $seed->points,
+                'ron_multiplier' => $seed->ron_multiplier,
+                'tsumo_multiplier' => $seed->tsumo_multiplier,
+            ])->assertRedirect();
+            $this->assertSame(count($import['examples']), count(MahjongGuide::read($seed->fresh()->guide)['examples']));
+
+            $guide = [
+                'intro' => 'Panduan klub',
+                'instructions' => '<script>teks biasa</script>',
+                'examples' => [['caption' => 'Satu ubin', 'groups' => [['Pin1']], 'score' => null]],
+            ];
             $payload = [
                 'title' => 'Aturan klub',
-                'guide' => '<h2>Panduan klub</h2><p onclick="alert(1)">Isi panduan <img data-mahjong-tile="Pin1" src="https://example.com/image.png" width="900" style="height:1px" alt="Custom"></p><div data-guide-points="1">Placeholder</div><script>alert(2)</script>',
+                'guide' => json_encode($guide),
                 'published' => false,
                 'points' => array_fill_keys(array_keys($seed->points), 0),
                 'ron_multiplier' => 2,
@@ -52,10 +74,7 @@ class MahjongRulesetTest extends TestCase
                 ->assertRedirect(route('mahjong-rulesets.index'));
 
             $ruleset = MahjongRuleset::query()->where('title', $payload['title'])->sole();
-            $this->assertStringContainsString('src="/public/assets/img/mahjong/Pin1.png"', $ruleset->guide);
-            $this->assertStringContainsString('alt="1 Lingkaran" width="300" height="400"', $ruleset->guide);
-            $this->assertStringNotContainsString('example.com', $ruleset->guide);
-            $this->assertStringNotContainsString('style=', $ruleset->guide);
+            $this->assertSame($guide, MahjongGuide::read($ruleset->guide));
             $calculate = route('public.mahjong-rulesets.calculate', $ruleset);
             $hand = [
                 'tiles' => '1m 2m 3m, 2p 3p 4p, 6s 7s 8s, ton ton ton, 5p 5p',
@@ -68,16 +87,18 @@ class MahjongRulesetTest extends TestCase
             $this->postJson($calculate, $hand)->assertNotFound();
             $this->get(route('guest.mahjong-score.index'))->assertOk()->assertDontSee('Panduan klub');
 
-            $context = htmlspecialchars(json_encode(array_diff_key($hand, ['tiles' => true])), ENT_QUOTES, 'UTF-8');
-            $example = '<div class="guide-example" data-guide-score="'.$context.'"><div class="guide-winning-hand">';
-            foreach (['Man1 Man2 Man3', 'Pin2 Pin3 Pin4', 'Sou6 Sou7 Sou8', 'Ton Ton Ton', 'Pin5 Pin5'] as $group) {
-                $example .= '<div class="guide-tiles">';
-                foreach (explode(' ', $group) as $tile) {
-                    $example .= '<img data-mahjong-tile="'.$tile.'">';
-                }
-                $example .= '</div>';
-            }
-            $payload['guide'] .= $example.'</div></div>';
+            $guide['examples'][] = [
+                'caption' => 'Contoh Ron',
+                'groups' => [
+                    ['Man1', 'Man2', 'Man3'],
+                    ['Pin2', 'Pin3', 'Pin4'],
+                    ['Sou6', 'Sou7', 'Sou8'],
+                    ['Ton', 'Ton', 'Ton'],
+                    ['Pin5', 'Pin5'],
+                ],
+                'score' => array_diff_key($hand, ['tiles' => true]),
+            ];
+            $payload['guide'] = json_encode($guide);
             $payload['published'] = true;
             $payload['points']['base'] = 1;
             $payload['points']['pong_outside'] = 5;
@@ -98,6 +119,19 @@ class MahjongRulesetTest extends TestCase
             $this->postJson(route('mahjong-rulesets.preview-score'), $preview)
                 ->assertOk()->assertJsonPath('total', 21);
             $this->assertEquals(8, $ruleset->fresh()->points['pong_outside']);
+            $mobile = $payload;
+            $mobile['points']['pong_outside'] = 20;
+            $this->post(route('mahjong-rulesets.preview-guide'), $mobile)
+                ->assertOk()->assertSee('Nilai tangan 21')->assertSee('data-point="pong_outside">20</td>', false);
+
+            $invalid = $guide;
+            $invalid['examples'][0]['groups'][0][0] = 'MissingTile';
+            $this->putJson(route('mahjong-rulesets.update', $ruleset), array_replace($payload, ['guide' => json_encode($invalid)]))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('guide.examples.0.groups.0.0');
+            $this->putJson(route('mahjong-rulesets.update', $ruleset), array_replace($payload, ['guide' => '<h2>Freeform HTML</h2>']))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('guide');
             $this->postJson($calculate, array_merge($hand, ['method' => 'tsumo']))
                 ->assertOk()
                 ->assertJsonPath('scores.1', 27)
@@ -116,8 +150,8 @@ class MahjongRulesetTest extends TestCase
                 ->assertSee('Nilai tangan 9 (Nilai dasar +1, Pong terminal / honor +8)')
                 ->assertSee('data-point="pong_outside">8</td>', false)
                 ->assertSee('data-mahjong-tile="Pin1"', false)
-                ->assertDontSee('onclick="alert(1)"', false)
-                ->assertDontSee('alert(2)');
+                ->assertSee('&lt;script&gt;teks biasa&lt;/script&gt;', false)
+                ->assertDontSee('<script>teks biasa</script>', false);
 
             $response = $this->post(route('mahjong-rulesets.duplicate', $ruleset));
             $copy = MahjongRuleset::query()->where('title', 'Aturan klub (Salin)')->sole();
