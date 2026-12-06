@@ -10,9 +10,11 @@
         @endforeach
       </select>
 
-      <label for="calculatorTiles">Ubin tangan menang</label>
-      <textarea id="calculatorTiles" name="tiles" class="form-control" rows="2" maxlength="200" aria-describedby="calculatorTileHelp" required></textarea>
-      <div id="calculatorTileHelp" class="form-text">Pisahkan set dengan koma dan ubin dengan spasi. Gunakan m untuk karakter, p untuk bulat, dan s untuk bambu. Angin: ton, nan, shaa, pei. Naga: haku, hatsu, chun. Contoh: 1m 2m 3m, 2p 3p 4p, 6s 7s 8s, ton ton ton, 5p 5p.</div>
+      @include('partials.mahjong-tile-input', ['inputId' => 'calculatorHandTiles'])
+      @include('partials.mahjong-tile-palette', [
+        'paletteId' => 'calculatorTilePalette',
+        'tileGroups' => \App\Support\MahjongGuideHtml::tileGroups(),
+      ])
 
       <div class="row g-2">
         <div class="col-6">
@@ -56,19 +58,44 @@
     (() => {
       const calculator = document.getElementById('mahjongHandCalculator');
       const form = calculator.querySelector('form');
-      const button = form.querySelector('button');
+      const button = form.querySelector('[type=submit]');
       const result = form.querySelector('[data-calculator-result]');
       const discarderGroup = document.getElementById('calculatorDiscarderGroup');
 
+      @include('partials.mahjong-tile-input-script')
+
+      let complete = false;
+      let pending = false;
+      let version = 0;
+
+      function changed() {
+        version += 1;
+        result.textContent = '';
+        button.disabled = !complete || pending;
+      }
+
+      const tileInput = setupMahjongTileInput(document.getElementById('calculatorHandTiles'), (state) => {
+        complete = state.valid;
+        changed();
+      });
+
+      document.getElementById('calculatorTilePalette').addEventListener('click', (event) => {
+        const tile = event.target.closest('button')?.querySelector('img');
+        if (tile) tileInput.add(tile);
+      });
+
       form.addEventListener('input', () => {
         discarderGroup.hidden = form.elements.method.value !== 'ron';
-        result.textContent = '';
+        changed();
       });
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!complete || pending) return;
+        const requestVersion = version;
         const fields = new FormData(form);
         const url = document.getElementById('calculatorRuleset').value;
+        pending = true;
         button.disabled = true;
         result.textContent = 'Menghitung poin…';
 
@@ -78,7 +105,7 @@
             headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify({
               _token: fields.get('_token'),
-              tiles: fields.get('tiles'),
+              tiles: tileInput.codes(),
               winner: fields.get('winner'),
               method: fields.get('method'),
               discarder: fields.get('discarder'),
@@ -87,6 +114,7 @@
             }),
           });
           const score = await response.json();
+          if (requestVersion !== version) return;
           if (!response.ok) throw new Error(score.message || 'Gagal menghitung poin.');
 
           const inputs = document.querySelectorAll('#scoreInputs .hand-poin');
@@ -95,12 +123,12 @@
           });
           inputs[0]?.dispatchEvent(new Event('input', { bubbles: true }));
 
-          const breakdown = score.breakdown.map(({ label, points }) => label + ' +' + points);
-          result.textContent = 'Nilai tangan ' + score.total + (breakdown.length ? ' (' + breakdown.join(', ') + ').' : '.');
+          result.textContent = score.summary;
         } catch (error) {
-          result.textContent = error.message || 'Gagal menghitung poin.';
+          if (requestVersion === version) result.textContent = error.message || 'Gagal menghitung poin.';
         } finally {
-          button.disabled = false;
+          pending = false;
+          button.disabled = !complete;
         }
       });
     })();

@@ -13,7 +13,7 @@
       {!! str_replace(
           \App\Support\MahjongGuideHtml::POINTS_BLOCK,
           view('partials.mahjong-guide-points', ['ruleset' => $ruleset])->render(),
-          \App\Support\MahjongGuideHtml::clean($ruleset->guide)
+          \App\Support\MahjongGuideHtml::clean($ruleset->guide, true, $ruleset)
       ) !!}
     </article>
   @empty

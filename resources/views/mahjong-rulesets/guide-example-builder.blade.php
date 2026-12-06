@@ -1,28 +1,13 @@
 <details class="mb-2" id="guideExampleBuilder">
   <summary>Buat contoh ubin</summary>
   <div class="border rounded p-3 mt-2">
-    <label for="guideExampleType" class="form-label">Jenis contoh</label>
-    <select id="guideExampleType" class="form-select mb-2">
-      <option value="2">Pasangan</option>
-      <option value="3" data-sequence>Chow / Urutan</option>
-      <option value="3">Pong</option>
-      <option value="4">Kong</option>
-      <option value="3,3,3,3,2">Tangan lengkap</option>
-      <option value="2,2,2,2,2,2,2">Tujuh pasangan</option>
-    </select>
-    <p class="form-text">Pilih slot lalu klik ubin dari palet. Ubin berikutnya mengisi slot berikutnya.</p>
-    <div id="guideExampleSlots" class="d-flex flex-wrap gap-2 mb-2"></div>
-    <div class="d-flex gap-1 mb-2">
-      <button type="button" class="btn btn-sm btn-outline-secondary" data-move="-1">Geser kiri</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" data-move="1">Geser kanan</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="guideRemoveTile">Hapus ubin</button>
-    </div>
+    @include('partials.mahjong-tile-input', ['inputId' => 'guideExampleTiles', 'allowPartial' => true])
     <label for="guideExampleCaption" class="form-label">Keterangan (opsional)</label>
     <input id="guideExampleCaption" class="form-control mb-2" maxlength="255">
     <button type="button" class="btn btn-sm btn-outline-primary" id="guideInsertExample">Sisipkan contoh</button>
 
     <div id="guideExampleScoring" class="border-top mt-3 pt-3" hidden>
-      <p class="small">Pratinjau menggunakan nilai poin pada formulir ini, termasuk perubahan yang belum disimpan.</p>
+      <p class="small">Contoh yang diterbitkan dihitung dari poin aturan yang disimpan. Gunakan pratinjau untuk mencoba perubahan sebelum menyimpan.</p>
       <div class="row g-2 mb-2">
         <div class="col-sm">
           <label for="guideScoreMethod" class="form-label">Cara menang</label>

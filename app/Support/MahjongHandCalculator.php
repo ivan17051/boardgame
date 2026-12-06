@@ -29,6 +29,24 @@ class MahjongHandCalculator
 
     public const WINDS = ['ton', 'nan', 'shaa', 'pei'];
 
+    public static function validateInput(array $input): array
+    {
+        $input = \Illuminate\Support\Facades\Validator::make($input, [
+            'tiles' => ['required', 'string', 'max:200'],
+            'winner' => ['required', 'integer', 'between:1,4'],
+            'method' => ['required', 'in:ron,tsumo'],
+            'discarder' => ['exclude_unless:method,ron', 'required', 'integer', 'between:1,4', 'different:winner'],
+            'closed' => ['required', 'boolean'],
+            'flowers' => ['sometimes', 'array', 'max:4'],
+            'flowers.*' => ['integer', 'between:1,4', 'distinct'],
+        ])->validate();
+
+        $input['winner'] = (int) $input['winner'];
+        $input['discarder'] = isset($input['discarder']) ? (int) $input['discarder'] : null;
+
+        return $input;
+    }
+
     public static function score(MahjongRuleset $ruleset, array $input): array
     {
         $groups = preg_split('/\s*[,;\r\n]+\s*/', strtolower(trim($input['tiles'])), -1, PREG_SPLIT_NO_EMPTY);
@@ -115,7 +133,14 @@ class MahjongHandCalculator
             $scores[$input['winner']] += $payment;
         }
 
-        return compact('total', 'breakdown', 'scores');
+        $parts = array_map(fn ($item) => $item['label'].' +'.$item['points'], $breakdown);
+        $summary = 'Nilai tangan '.$total;
+        if ($parts) {
+            $summary .= ' ('.implode(', ', $parts).')';
+        }
+        $summary .= '. '.ucfirst($input['method']).' - pemenang menerima '.$scores[$input['winner']].' poin.';
+
+        return compact('total', 'breakdown', 'scores', 'summary');
     }
 
     private static function invalid(string $message): void

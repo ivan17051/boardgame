@@ -60,32 +60,14 @@ class MahjongRulesetController extends Controller
     {
         $settings = $request->validate($this->scoringRules());
 
-        return response()->json(MahjongHandCalculator::score(new MahjongRuleset($settings), $this->validateHand($request)));
+        return response()->json(MahjongHandCalculator::score(new MahjongRuleset($settings), MahjongHandCalculator::validateInput($request->all())));
     }
 
     public function calculate(Request $request, MahjongRuleset $mahjongRuleset)
     {
         abort_unless($mahjongRuleset->published, 404);
 
-        return response()->json(MahjongHandCalculator::score($mahjongRuleset, $this->validateHand($request)));
-    }
-
-    private function validateHand(Request $request): array
-    {
-        $input = $request->validate([
-            'tiles' => ['required', 'string', 'max:200'],
-            'winner' => ['required', 'integer', 'between:1,4'],
-            'method' => ['required', 'in:ron,tsumo'],
-            'discarder' => ['exclude_unless:method,ron', 'required', 'integer', 'between:1,4', 'different:winner'],
-            'closed' => ['required', 'boolean'],
-            'flowers' => ['sometimes', 'array', 'max:4'],
-            'flowers.*' => ['integer', 'between:1,4', 'distinct'],
-        ]);
-
-        $input['winner'] = (int) $input['winner'];
-        $input['discarder'] = isset($input['discarder']) ? (int) $input['discarder'] : null;
-
-        return $input;
+        return response()->json(MahjongHandCalculator::score($mahjongRuleset, MahjongHandCalculator::validateInput($request->all())));
     }
 
     private function form(MahjongRuleset $ruleset)

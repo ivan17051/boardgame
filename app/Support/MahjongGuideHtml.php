@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\MahjongRuleset;
+use Illuminate\Validation\ValidationException;
+
 class MahjongGuideHtml
 {
     public const POINTS_BLOCK = '<div data-guide-points="1" contenteditable="false">Tabel poin otomatis</div>';
@@ -23,7 +26,14 @@ class MahjongGuideHtml
         return $groups;
     }
 
-    public static function clean(string $html, bool $renderAssetUrls = true): string
+    public static function tileCode(string $tile): string
+    {
+        $suit = ['Man' => 'm', 'Pin' => 'p', 'Sou' => 's'][substr($tile, 0, 3)] ?? null;
+
+        return $suit ? substr($tile, 3).$suit : strtolower($tile === 'Haku-ornate' ? 'Haku' : $tile);
+    }
+
+    public static function clean(string $html, bool $renderAssetUrls = true, ?MahjongRuleset $ruleset = null): string
     {
         $document = new \DOMDocument();
         $document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -44,7 +54,7 @@ class MahjongGuideHtml
 
             foreach (iterator_to_array($element->attributes) as $attribute) {
                 $keep = in_array($attribute->name, ['class', 'role', 'aria-label'], true)
-                    || ($element->tagName === 'div' && $attribute->name === 'data-guide-points')
+                    || ($element->tagName === 'div' && in_array($attribute->name, ['data-guide-points', 'data-guide-score'], true))
                     || ($element->tagName === 'a' && $attribute->name === 'href'
                         && preg_match('~^https?://[^\s]+$~iD', $attribute->value));
 
@@ -60,6 +70,8 @@ class MahjongGuideHtml
                 $marker->setAttribute('data-guide-points', '1');
                 $marker->setAttribute('contenteditable', 'false');
                 $element->parentNode->replaceChild($marker, $element);
+            } elseif ($ruleset && $element->hasAttribute('data-guide-score')) {
+                self::appendScore($element, $ruleset);
             }
         }
 
@@ -69,6 +81,37 @@ class MahjongGuideHtml
         }
 
         return $safe;
+    }
+
+    private static function appendScore(\DOMElement $example, MahjongRuleset $ruleset): void
+    {
+        $document = $example->ownerDocument;
+        $xpath = new \DOMXPath($document);
+        $groups = [];
+        foreach ($xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " guide-winning-hand ")]/div', $example) as $group) {
+            $tiles = [];
+            foreach ($xpath->query('./img[@data-mahjong-tile]', $group) as $tile) {
+                $tiles[] = self::tileCode($tile->getAttribute('data-mahjong-tile'));
+            }
+            $groups[] = implode(' ', $tiles);
+        }
+
+        $context = json_decode($example->getAttribute('data-guide-score'), true);
+        $context = is_array($context) ? $context : [];
+        $context['tiles'] = implode(', ', $groups);
+
+        try {
+            $input = MahjongHandCalculator::validateInput($context);
+            $score = MahjongHandCalculator::score($ruleset, $input);
+            $line = $score['summary'];
+        } catch (ValidationException $exception) {
+            $line = 'Poin contoh tidak dapat dihitung.';
+        }
+
+        $paragraph = $document->createElement('p');
+        $paragraph->setAttribute('class', 'example-score mb-0');
+        $paragraph->appendChild($document->createTextNode($line));
+        $example->appendChild($paragraph);
     }
 
     private static function normalizeTile(\DOMElement $element, array $tiles, bool $renderAssetUrls): void

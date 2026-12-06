@@ -68,6 +68,16 @@ class MahjongRulesetTest extends TestCase
             $this->postJson($calculate, $hand)->assertNotFound();
             $this->get(route('guest.mahjong-score.index'))->assertOk()->assertDontSee('Panduan klub');
 
+            $context = htmlspecialchars(json_encode(array_diff_key($hand, ['tiles' => true])), ENT_QUOTES, 'UTF-8');
+            $example = '<div class="guide-example" data-guide-score="'.$context.'"><div class="guide-winning-hand">';
+            foreach (['Man1 Man2 Man3', 'Pin2 Pin3 Pin4', 'Sou6 Sou7 Sou8', 'Ton Ton Ton', 'Pin5 Pin5'] as $group) {
+                $example .= '<div class="guide-tiles">';
+                foreach (explode(' ', $group) as $tile) {
+                    $example .= '<img data-mahjong-tile="'.$tile.'">';
+                }
+                $example .= '</div>';
+            }
+            $payload['guide'] .= $example.'</div></div>';
             $payload['published'] = true;
             $payload['points']['base'] = 1;
             $payload['points']['pong_outside'] = 5;
@@ -78,6 +88,7 @@ class MahjongRulesetTest extends TestCase
                 ->assertJsonPath('total', 6)
                 ->assertJsonPath('scores.1', 12)
                 ->assertJsonPath('scores.2', -12);
+            $this->get(route('guest.mahjong-score.index'))->assertOk()->assertSee('Nilai tangan 6 (Nilai dasar +1, Pong terminal / honor +5)');
 
             $payload['points']['pong_outside'] = 8;
             $this->put(route('mahjong-rulesets.update', $ruleset), $payload)->assertRedirect();
@@ -100,6 +111,9 @@ class MahjongRulesetTest extends TestCase
             $this->get(route('guest.mahjong-score.index'))
                 ->assertOk()
                 ->assertSee('Panduan klub')
+                ->assertSee('id="calculatorHandTiles"', false)
+                ->assertSee('data-tile-code="1p"', false)
+                ->assertSee('Nilai tangan 9 (Nilai dasar +1, Pong terminal / honor +8)')
                 ->assertSee('data-point="pong_outside">8</td>', false)
                 ->assertSee('data-mahjong-tile="Pin1"', false)
                 ->assertDontSee('onclick="alert(1)"', false)
