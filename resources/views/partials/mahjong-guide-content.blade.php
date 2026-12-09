@@ -1,11 +1,11 @@
 <h2>{{ $ruleset->title }}</h2>
 @if ($guide['intro'] !== '')
-  <p class="mahjong-guide-text">{{ $guide['intro'] }}</p>
+  <div class="mahjong-guide-rich">{!! \App\Support\MahjongGuideHtml::textHtml($guide['intro'], ! empty($guide['rich_text'])) !!}</div>
 @endif
 
 @if ($guide['instructions'] !== '')
   <h3>Cara bermain</h3>
-  <p class="mahjong-guide-text">{{ $guide['instructions'] }}</p>
+  <div class="mahjong-guide-rich">{!! \App\Support\MahjongGuideHtml::textHtml($guide['instructions'], ! empty($guide['rich_text'])) !!}</div>
 @endif
 
 <h3>Skor</h3>
@@ -30,6 +30,9 @@
           </div>
         @endforeach
       </div>
+      @isset($example['points'])
+        <p class="example-score mb-0">Poin susunan: {{ $example['points'] }}</p>
+      @endisset
       @if ($summary = \App\Support\MahjongGuide::summary($example, $ruleset))
         <p class="example-score mb-0">{{ $summary }}</p>
       @endif

@@ -30,6 +30,9 @@ class MahjongRulesetTest extends TestCase
                 ->assertSee('id="guideIntro"', false)
                 ->assertDontSee('contenteditable="true"', false)
                 ->assertSee('Palet ubin Mahjong')
+                ->assertSee('tinymce@8.9.0')
+                ->assertSee('id="guideEnableScore"', false)
+                ->assertSee('id="guideExamplePoints"', false)
                 ->assertSee('Buat contoh ubin')
                 ->assertSee('Pratinjau ponsel')
                 ->assertSee('data-mahjong-tile="Pin1"', false);
@@ -152,6 +155,29 @@ class MahjongRulesetTest extends TestCase
                 ->assertSee('data-mahjong-tile="Pin1"', false)
                 ->assertSee('&lt;script&gt;teks biasa&lt;/script&gt;', false)
                 ->assertDontSee('<script>teks biasa</script>', false);
+
+            $guide['rich_text'] = true;
+            $guide['intro'] = '<p><strong onclick="alert(1)">Panduan klub</strong></p><script>alert(2)</script>';
+            $guide['instructions'] = '<ul><li>Cara bermain</li></ul>';
+            $guide['examples'][] = ['caption' => 'Pong Timur', 'groups' => [['Ton', 'Ton', 'Ton']], 'points' => 11, 'score' => null];
+            $payload['guide'] = json_encode($guide);
+            $this->put(route('mahjong-rulesets.update', $ruleset), $payload)->assertRedirect();
+            $this->postJson($calculate, $hand)
+                ->assertOk()->assertJsonPath('total', 12)->assertJsonPath('scores.1', 24);
+            $this->get(route('guest.mahjong-score.index'))->assertOk()
+                ->assertSee('<strong>Panduan klub</strong>', false)
+                ->assertSee('<ul><li>Cara bermain</li></ul>', false)
+                ->assertSee('Poin susunan: 11')
+                ->assertSee('Nilai tangan 12')
+                ->assertDontSee('alert(2)');
+
+            $guide['examples'][1]['points'] = 20;
+            $payload['guide'] = json_encode($guide);
+            $this->put(route('mahjong-rulesets.update', $ruleset), $payload)->assertRedirect();
+            $reordered = array_replace($hand, ['tiles' => '5p 5p, ton ton ton, 8s 7s 6s, 2p 4p 3p, 3m 2m 1m']);
+            $this->postJson($calculate, $reordered)
+                ->assertOk()->assertJsonPath('total', 20)->assertJsonPath('scores.1', 40);
+            $this->get(route('guest.mahjong-score.index'))->assertOk()->assertSee('Nilai tangan 20');
 
             $response = $this->post(route('mahjong-rulesets.duplicate', $ruleset));
             $copy = MahjongRuleset::query()->where('title', 'Aturan klub (Salin)')->sole();

@@ -28,11 +28,9 @@
         <label for="title" class="form-label">Judul aturan</label>
         <input id="title" name="title" class="form-control mb-3" value="{{ old('title', $ruleset->title) }}" maxlength="255" required>
 
-        @include('mahjong-rulesets.guide-editor')
-
-        <fieldset class="mb-3">
-          <legend class="h5">Poin kalkulator</legend>
-          <p class="form-text">Isi 0 jika set atau bonus tidak memberi poin. Tabel poin dan skor contoh mengikuti nilai yang disimpan.</p>
+        <details class="mb-3">
+          <summary>Nilai bawaan, bonus, dan pengali</summary>
+          <p class="form-text">Nilai bawaan berlaku ketika tidak ada poin khusus untuk susunan yang sama.</p>
           <div class="row g-3">
             @foreach ($labels as $key => $label)
               <div class="col-6 col-md-4">
@@ -47,7 +45,10 @@
               </div>
             @endforeach
           </div>
-        </fieldset>
+        </details>
+
+        @include('mahjong-rulesets.guide-editor')
+
         <input type="hidden" name="published" value="0">
         <div class="form-check">
           <input id="published" type="checkbox" name="published" value="1" class="form-check-input" @if(old('published', $ruleset->published)) checked @endif>

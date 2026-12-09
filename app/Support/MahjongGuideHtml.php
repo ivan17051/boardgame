@@ -33,6 +33,40 @@ class MahjongGuideHtml
         return array_merge(...array_values(self::tileGroups())) + ['Haku-ornate' => 'Naga putih'];
     }
 
+    public static function textHtml(string $text, bool $rich): string
+    {
+        if (! $rich) {
+            return $text === '' ? '' : '<p>'.nl2br(e($text), false).'</p>';
+        }
+
+        $document = new \DOMDocument();
+        $document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$text.'</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $body = $document->getElementsByTagName('body')->item(0);
+        foreach (iterator_to_array($body->getElementsByTagName('*')) as $element) {
+            if (! in_array($element->tagName, ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li'], true)) {
+                $element->parentNode->removeChild($element);
+                continue;
+            }
+
+            foreach (iterator_to_array($element->attributes) as $attribute) {
+                $element->removeAttributeNode($attribute);
+            }
+        }
+
+        if (! preg_match('/\S/u', str_replace("\u{00A0}", '', $body->textContent))) {
+            return '';
+        }
+
+        $html = '';
+        foreach ($body->childNodes as $node) {
+            if (! $node instanceof \DOMComment) {
+                $html .= $document->saveHTML($node);
+            }
+        }
+
+        return $html;
+    }
+
     public static function import(string $html): array
     {
         $document = new \DOMDocument();

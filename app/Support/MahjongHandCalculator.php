@@ -49,49 +49,27 @@ class MahjongHandCalculator
 
     public static function score(MahjongRuleset $ruleset, array $input): array
     {
-        $groups = preg_split('/\s*[,;\r\n]+\s*/', strtolower(trim($input['tiles'])), -1, PREG_SPLIT_NO_EMPTY);
-        $tiles = [];
-        $types = [];
+        $sets = self::sets($input['tiles']);
+        $sevenPairs = self::validateHand($sets);
+        $tiles = array_merge(...array_column($sets, 'tiles'));
+        $types = array_column($sets, 'type');
         $matches = ['base'];
+        $custom = [];
+        $overrides = MahjongGuide::pointOverrides($ruleset->guide);
+        $handKey = self::key($sets);
         $wind = self::WINDS[$input['winner'] - 1];
 
-        foreach ($groups as $group) {
-            $set = preg_split('/\s+/', trim($group));
-            sort($set);
-
-            foreach ($set as $tile) {
-                if (! preg_match('/^(?:[1-9][mps]|ton|nan|shaa|pei|haku|hatsu|chun)$/D', $tile)) {
-                    self::invalid('Kode ubin tidak dikenal.');
-                }
-                $tiles[] = $tile;
+        foreach ($sets as $set) {
+            $key = self::key([$set]);
+            if (isset($overrides[$key])) {
+                $custom[$key] = ($custom[$key] ?? 0) + $overrides[$key];
+            } elseif ($set['type'] !== 'sequence') {
+                $matches[] = $set['type'].$set['suffix'];
             }
 
-            $count = count($set);
-            $first = $set[0];
-            $suffix = preg_match('/^[2-8][mps]$/D', $first) ? '_simple' : '_outside';
-
-            if (count(array_unique($set)) === 1 && $count >= 2 && $count <= 4) {
-                $type = [2 => 'pair', 3 => 'pong', 4 => 'kong'][$count];
-                $matches[] = $type.$suffix;
-                if ($count >= 3 && $first === $wind) {
-                    $matches[] = 'right_wind';
-                }
-            } elseif ($count === 3 && strlen($first) === 2
-                && $set[1] === ((int) $first[0] + 1).$first[1]
-                && $set[2] === ((int) $first[0] + 2).$first[1]) {
-                $type = 'sequence';
-            } else {
-                self::invalid('Set harus berupa pasangan, urutan, pong, atau kong.');
+            if (in_array($set['type'], ['pong', 'kong'], true) && $set['tiles'][0] === $wind) {
+                $matches[] = 'right_wind';
             }
-
-            $types[] = $type;
-        }
-
-        $counts = array_count_values($tiles);
-        $pairs = array_count_values($types)['pair'] ?? 0;
-        $sevenPairs = $pairs === 7 && count($groups) === 7 && count($counts) === 7;
-        if ((! $sevenPairs && (count($groups) !== 5 || $pairs !== 1)) || max($counts ?: [0]) > 4) {
-            self::invalid('Masukkan empat set dan satu pasangan, atau tujuh pasangan berbeda. Setiap ubin maksimal empat.');
         }
 
         $numberTiles = array_filter($tiles, fn ($tile) => strlen($tile) === 2);
@@ -120,6 +98,15 @@ class MahjongHandCalculator
             }
         }
 
+        foreach ($custom as $key => $points) {
+            if ($points !== 0) {
+                $breakdown[] = ['label' => 'Susunan '.$key, 'points' => $points];
+            }
+        }
+        if (isset($overrides[$handKey])) {
+            $breakdown = [['label' => 'Susunan tangan', 'points' => $overrides[$handKey]]];
+        }
+
         $total = array_sum(array_column($breakdown, 'points'));
         $scores = array_fill(1, 4, 0);
         foreach ($scores as $seat => $points) {
@@ -141,6 +128,68 @@ class MahjongHandCalculator
         $summary .= '. '.ucfirst($input['method']).' - pemenang menerima '.$scores[$input['winner']].' poin.';
 
         return compact('total', 'breakdown', 'scores', 'summary');
+    }
+
+    public static function arrangementKey(string $tiles): string
+    {
+        $sets = self::sets($tiles);
+        if (count($sets) !== 1) {
+            self::validateHand($sets);
+        }
+
+        return self::key($sets);
+    }
+
+    private static function key(array $sets): string
+    {
+        $groups = array_map(fn ($set) => implode(' ', $set['tiles']), $sets);
+        sort($groups);
+
+        return implode(', ', $groups);
+    }
+
+    private static function sets(string $input): array
+    {
+        $groups = preg_split('/\s*[,;\r\n]+\s*/', strtolower(trim($input)), -1, PREG_SPLIT_NO_EMPTY);
+        $sets = [];
+        foreach ($groups as $group) {
+            $tiles = preg_split('/\s+/', trim($group));
+            sort($tiles);
+            foreach ($tiles as $tile) {
+                if (! preg_match('/^(?:[1-9][mps]|ton|nan|shaa|pei|haku|hatsu|chun)$/D', $tile)) {
+                    self::invalid('Kode ubin tidak dikenal.');
+                }
+            }
+
+            $count = count($tiles);
+            $first = $tiles[0];
+            if (count(array_unique($tiles)) === 1 && $count >= 2 && $count <= 4) {
+                $type = [2 => 'pair', 3 => 'pong', 4 => 'kong'][$count];
+            } elseif ($count === 3 && strlen($first) === 2
+                && $tiles[1] === ((int) $first[0] + 1).$first[1]
+                && $tiles[2] === ((int) $first[0] + 2).$first[1]) {
+                $type = 'sequence';
+            } else {
+                self::invalid('Set harus berupa pasangan, urutan, pong, atau kong.');
+            }
+
+            $suffix = preg_match('/^[2-8][mps]$/D', $first) ? '_simple' : '_outside';
+            $sets[] = compact('tiles', 'type', 'suffix');
+        }
+
+        return $sets;
+    }
+
+    private static function validateHand(array $sets): bool
+    {
+        $counts = $sets ? array_count_values(array_merge(...array_column($sets, 'tiles'))) : [];
+        $pairs = array_count_values(array_column($sets, 'type'))['pair'] ?? 0;
+        $sevenPairs = $pairs === 7 && count($sets) === 7 && count($counts) === 7;
+        if ((! $sevenPairs && (count($sets) !== 5 || $pairs !== 1)) || max($counts ?: [0]) > 4) {
+            self::invalid('Masukkan empat set dan satu pasangan, atau tujuh pasangan berbeda. Setiap ubin maksimal empat.');
+        }
+
+        return $sevenPairs;
     }
 
     private static function invalid(string $message): void

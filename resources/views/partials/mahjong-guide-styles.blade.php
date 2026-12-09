@@ -169,3 +169,7 @@
       white-space: pre-line;
       overflow-wrap: anywhere;
     }
+
+    .mahjong-guide-rich {
+      overflow-wrap: anywhere;
+    }

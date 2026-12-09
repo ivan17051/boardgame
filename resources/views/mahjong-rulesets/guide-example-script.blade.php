@@ -1,4 +1,5 @@
-function setupExampleBuilder(builder, form, saveExample) {
+function setupExampleBuilder(builder, form, saveExample, previewGuide) {
+  const points = builder.querySelector('#guideExamplePoints');
   const caption = builder.querySelector('#guideExampleCaption');
   const insert = builder.querySelector('#guideInsertExample');
   const scoring = builder.querySelector('#guideExampleScoring');
@@ -31,12 +32,18 @@ function setupExampleBuilder(builder, form, saveExample) {
     };
   }
 
-  insert.addEventListener('click', () => {
-    saveExample({
+  function arrangement(score) {
+    return {
       caption: caption.value.trim(),
       groups: tileInput.groupedTiles().map((group) => group.map((tile) => tile.dataset.mahjongTile)),
-      score: !scoring.hidden && scoreEnabled.checked ? scoreContext() : null,
-    });
+      points: points.value === '' ? null : points.valueAsNumber,
+      score,
+    };
+  }
+
+  insert.addEventListener('click', () => {
+    if (!points.reportValidity()) return;
+    saveExample(arrangement(!scoring.hidden && scoreEnabled.checked ? scoreContext() : null));
   });
 
   function showDiscarder() {
@@ -66,6 +73,7 @@ function setupExampleBuilder(builder, form, saveExample) {
   });
 
   calculate.addEventListener('click', async () => {
+    if (!points.reportValidity()) return;
     const version = ++requestVersion;
     status.textContent = 'Menghitung poin…';
     try {
@@ -78,6 +86,7 @@ function setupExampleBuilder(builder, form, saveExample) {
           ron_multiplier: form.elements.ron_multiplier.value,
           tsumo_multiplier: form.elements.tsumo_multiplier.value,
           tiles: tileInput.codes(),
+          guide: previewGuide(arrangement(null)),
           ...scoreContext(),
         }),
       });
@@ -95,11 +104,13 @@ function setupExampleBuilder(builder, form, saveExample) {
     add: tileInput.add,
     load(example, images) {
       caption.value = example.caption || '';
+      points.value = example.points ?? '';
       setContext(example.score);
       tileInput.load(example.groups.map((group) => group.map((tile) => images.get(tile))));
     },
     reset() {
       caption.value = '';
+      points.value = '';
       setContext(null);
       tileInput.resetPreset();
     },

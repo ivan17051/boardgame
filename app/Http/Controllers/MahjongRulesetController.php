@@ -7,6 +7,7 @@ use App\Support\MahjongGuide;
 use App\Support\MahjongGuideHtml;
 use App\Support\MahjongHandCalculator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class MahjongRulesetController extends Controller
 {
@@ -71,7 +72,13 @@ class MahjongRulesetController extends Controller
     {
         $settings = $request->validate($this->scoringRules());
 
-        return response()->json(MahjongHandCalculator::score(new MahjongRuleset($settings), MahjongHandCalculator::validateInput($request->all())));
+        $ruleset = new MahjongRuleset($settings);
+        if ($request->filled('guide')) {
+            $json = $request->validate(['guide' => ['required', 'string', 'max:250000']])['guide'];
+            $ruleset->guide = json_encode(MahjongGuide::validate($json, $ruleset), JSON_THROW_ON_ERROR);
+        }
+
+        return response()->json(MahjongHandCalculator::score($ruleset, MahjongHandCalculator::validateInput($request->all())));
     }
 
     public function calculate(Request $request, MahjongRuleset $mahjongRuleset)
@@ -115,7 +122,7 @@ class MahjongRulesetController extends Controller
             'published' => ['required', 'boolean'],
         ]);
         $validated['guide'] = json_encode(
-            MahjongGuide::validate($validated['guide'], new MahjongRuleset($validated)),
+            MahjongGuide::validate($validated['guide'], new MahjongRuleset(Arr::except($validated, ['guide']))),
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
 

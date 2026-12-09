@@ -10,17 +10,13 @@
 <fieldset class="mb-4">
   <legend class="h5">Isi panduan</legend>
   <label for="guideIntro" class="form-label">Pengantar</label>
-  <textarea id="guideIntro" class="form-control mb-3" rows="3" maxlength="5000">{{ $inputGuide['intro'] ?? '' }}</textarea>
+  <textarea id="guideIntro" class="form-control mb-3" rows="3" maxlength="5000">{{ \App\Support\MahjongGuideHtml::textHtml($inputGuide['intro'] ?? '', ! empty($inputGuide['rich_text'])) }}</textarea>
   <label for="guideInstructions" class="form-label">Cara bermain dan ketentuan</label>
-  <textarea id="guideInstructions" class="form-control mb-3" rows="10" maxlength="20000">{{ $inputGuide['instructions'] ?? '' }}</textarea>
+  <textarea id="guideInstructions" class="form-control mb-3" rows="10" maxlength="20000">{{ \App\Support\MahjongGuideHtml::textHtml($inputGuide['instructions'] ?? '', ! empty($inputGuide['rich_text'])) }}</textarea>
 
   <h2 class="h6">Contoh ubin</h2>
   <div id="guideExampleList" class="mb-2"></div>
   @include('mahjong-rulesets.guide-example-builder')
-  <div id="guidePaletteArea" hidden>
-    @include('partials.mahjong-tile-palette', ['paletteId' => 'guideTilePalette'])
-  </div>
-
   <input type="hidden" id="guide" name="guide" value="{{ json_encode($inputGuide, JSON_UNESCAPED_UNICODE) }}">
   <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="guideMobilePreview"
           data-url="{{ route('mahjong-rulesets.preview-guide') }}">Pratinjau ponsel</button>
@@ -35,6 +31,22 @@
 @endpush
 
 @push('scripts')
+<script defer src="https://cdn.jsdelivr.net/npm/tinymce@8.9.0/tinymce.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    window.tinymce?.init({
+      selector: '#guideIntro, #guideInstructions',
+      license_key: 'gpl',
+      menubar: false,
+      plugins: 'lists',
+      toolbar: 'undo redo | bold italic underline | bullist numlist | removeformat',
+      valid_elements: 'p,br,strong/b,em/i,u,ul,ol,li',
+      height: 220,
+      promotion: false,
+      branding: false,
+    });
+  });
+</script>
 <script>
   (() => {
     @include('partials.mahjong-tile-input-script')
@@ -45,7 +57,6 @@
     const intro = document.getElementById('guideIntro');
     const instructions = document.getElementById('guideInstructions');
     const builder = document.getElementById('guideExampleBuilder');
-    const paletteArea = document.getElementById('guidePaletteArea');
     const palette = document.getElementById('guideTilePalette');
     const list = document.getElementById('guideExampleList');
     const preview = document.getElementById('guideMobilePreview');
@@ -56,8 +67,17 @@
     const examples = Object.values(JSON.parse(field.value).examples).filter((example) => Array.isArray(example?.groups));
     let editing = null;
 
+    function guideData(rows = examples) {
+      return {
+        intro: window.tinymce?.get(intro.id)?.getContent() ?? intro.value,
+        instructions: window.tinymce?.get(instructions.id)?.getContent() ?? instructions.value,
+        rich_text: true,
+        examples: rows,
+      };
+    }
+
     function sync() {
-      field.value = JSON.stringify({ intro: intro.value, instructions: instructions.value, examples });
+      field.value = JSON.stringify(guideData());
     }
 
     function action(label, handler) {
@@ -77,6 +97,7 @@
         const label = document.createElement('p');
         label.className = 'example-caption mahjong-guide-text';
         label.textContent = example.caption || 'Contoh ' + (index + 1);
+        if (example.points != null) label.textContent += ' (' + example.points + ' poin)';
         const hand = document.createElement('div');
         hand.className = 'guide-winning-hand';
         example.groups.forEach((group) => {
@@ -114,10 +135,13 @@
       clearBuilder();
       renderList();
       sync();
+    }, (example) => {
+      const rows = [...examples];
+      rows[editing ?? rows.length] = example;
+      return JSON.stringify(guideData(rows));
     });
 
     builder.addEventListener('toggle', () => {
-      paletteArea.hidden = !builder.open;
       if (builder.open) palette.open = true;
       else if (editing !== null) clearBuilder();
     });
