@@ -34,7 +34,7 @@ class RentalCheckin
             'total_harga_additional' => 0,
             'status' => 'active',
             'guest_token' => $guestToken,
-        ], self::promoFields($meja, isset($input['id_promo']) ? (int) $input['id_promo'] : null, $now)));
+        ], array_intersect_key($input, ['member_id' => true]), self::promoFields($meja, isset($input['id_promo']) ? (int) $input['id_promo'] : null, $now)));
 
         $meja->update(['status' => 'rented']);
 

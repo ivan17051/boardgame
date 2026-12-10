@@ -35,6 +35,13 @@
         </a>
       </li>
 
+      <li class="nav-item">
+        <a href="{{ route('members.index') }}" class="nav-link {{ request()->routeIs('members.*') ? 'active' : '' }}">
+          <i class="nav-icon bi bi-person-vcard"></i>
+          <p>Member</p>
+        </a>
+      </li>
+
       @if (auth()->check() && auth()->user()->isAdmin())
       <li class="nav-header">DATA MASTER</li>
       <li class="nav-item">

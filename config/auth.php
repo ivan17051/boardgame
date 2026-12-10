@@ -36,6 +36,7 @@ return [
     */
 
     'guards' => [
+        'member' => ['driver' => 'session', 'provider' => 'members'],
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
@@ -60,6 +61,7 @@ return [
     */
 
     'providers' => [
+        'members' => ['driver' => 'eloquent', 'model' => App\Models\Member::class],
         'users' => [
             'driver' => 'eloquent',
             'model' => App\Models\User::class,

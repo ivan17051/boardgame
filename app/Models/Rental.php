@@ -18,6 +18,7 @@ class Rental extends Model
     protected $fillable = [
         'id_meja',
         'nama_customer',
+        'member_id',
         'tipe_customer',
         'waktu_start',
         'waktu_end',

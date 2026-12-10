@@ -7,6 +7,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestRentalController;
 use App\Http\Controllers\GuestRentalMahjongScoreController;
 use App\Http\Controllers\ManualRentalController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MemberPortalController;
 use App\Http\Controllers\MejaBookingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RentalController;
@@ -42,6 +44,17 @@ Route::post('/login', [LoginController::class, 'store'])
     ->name('login.store');
 
 Route::view('/', 'public.home')->name('home');
+Route::prefix('member')->name('member.')->group(function () {
+    Route::get('/masuk', [MemberPortalController::class, 'loginForm'])->name('login');
+    Route::post('/masuk', [MemberPortalController::class, 'login'])->middleware('throttle:10,1')->name('authenticate');
+    Route::get('/aktivasi/{token}', [MemberPortalController::class, 'activation'])
+        ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:30,1')->name('activation');
+    Route::post('/aktivasi/{token}', [MemberPortalController::class, 'activate'])
+        ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:10,1')->name('activate');
+    Route::get('/riwayat', [MemberPortalController::class, 'history'])->name('history');
+    Route::get('/foto', [MemberPortalController::class, 'photo'])->name('photo');
+    Route::post('/keluar', [MemberPortalController::class, 'logout'])->name('logout');
+});
 Route::redirect('/panduan/mahjong', '/turnamen/mahjong?tab=panduan')->name('public.mahjong-guide');
 Route::post('/panduan/mahjong/{mahjongRuleset}/hitung', [MahjongRulesetController::class, 'calculate'])
     ->middleware('throttle:60,1')
@@ -179,6 +192,19 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
         Route::get('/logs/{log}', [LogController::class, 'show'])->name('logs.show');
+    });
+
+    Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+    Route::post('/members', [MemberController::class, 'store'])->name('members.store');
+    Route::post('/members/lookup', [MemberController::class, 'lookup'])->middleware('throttle:60,1')->name('members.lookup');
+    Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
+    Route::get('/members/{member}/edit', [MemberController::class, 'edit'])->name('members.edit');
+    Route::patch('/members/{member}', [MemberController::class, 'update'])->name('members.update');
+    Route::get('/members/{member}/photo', [MemberController::class, 'photo'])->name('members.photo');
+    Route::patch('/members/{member}/photo', [MemberController::class, 'updatePhoto'])->name('members.photo.update');
+    Route::middleware('admin')->group(function () {
+        Route::post('/members/{member}/reset-access', [MemberController::class, 'resetAccess'])->name('members.reset-access');
+        Route::post('/members/{member}/rentals', [MemberController::class, 'linkRental'])->name('members.rentals.store');
     });
 
     Route::get('/sewa', [RentalController::class, 'index'])->name('rental.index');

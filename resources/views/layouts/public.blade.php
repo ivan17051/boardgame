@@ -114,6 +114,7 @@
             <i class="bi bi-speedometer2 me-1"></i>Dashboard
           </a>
         @else
+          <a href="{{ route('member.login') }}" class="btn btn-sm btn-outline-success">Member</a>
           <a href="{{ route('login') }}" class="btn btn-sm btn-admin">
             <i class="bi bi-box-arrow-in-right me-1"></i>Admin
           </a>

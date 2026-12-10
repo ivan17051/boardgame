@@ -66,6 +66,7 @@
               <label for="nama_customer" class="form-label">Nama customer <span class="text-danger">*</span></label>
               <input type="text" class="form-control" id="nama_customer" name="nama_customer" maxlength="255" required autocomplete="name" />
             </div>
+            @include('members.picker', ['pickerId' => 'manual_member_id', 'nameId' => 'nama_customer', 'memberTypeId' => 'manual_member'])
 
             <div class="col-md-4">
               <label class="form-label d-block">Tipe customer <span class="text-danger">*</span></label>
@@ -776,6 +777,7 @@
       const fd = new FormData();
       fd.append('tanggal', document.getElementById('tanggal').value);
       if (mejaEl.value) fd.append('id_meja', mejaEl.value);
+      fd.append('member_id', document.getElementById('manual_member_id').value);
       fd.append('nama_customer', document.getElementById('nama_customer').value.trim());
       fd.append('tipe_customer', document.querySelector('input[name="tipe_customer"]:checked')?.value || 'non_member');
       fd.append('durasi', String(hours));

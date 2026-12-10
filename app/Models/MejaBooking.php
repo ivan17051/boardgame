@@ -26,6 +26,7 @@ class MejaBooking extends Model
     protected $fillable = [
         'id_meja',
         'nama_customer',
+        'member_id',
         'no_hp',
         'waktu_mulai',
         'waktu_selesai',

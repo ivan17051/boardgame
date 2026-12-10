@@ -9,6 +9,7 @@ use App\Models\Rental;
 use App\Models\RentalAdditionalItem;
 use App\Models\RentalPromo;
 use App\Support\RentalCheckout;
+use App\Support\MemberRental;
 use App\Support\RentalInvoice;
 use App\Support\RentalPayment;
 use App\Support\TokoScope;
@@ -64,7 +65,8 @@ class ManualRentalController extends Controller
             'tanggal' => ['required', 'date'],
             'waktu_start' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'id_meja' => ['nullable', 'integer', 'exists:m_meja,id'],
-            'nama_customer' => ['required', 'string', 'max:255'],
+            'nama_customer' => ['required_without:member_id', 'nullable', 'string', 'max:255'],
+            'member_id' => MemberRental::rules(),
             'tipe_customer' => ['required', Rule::in([
                 RentalCheckout::CUSTOMER_MEMBER,
                 RentalCheckout::CUSTOMER_NON_MEMBER,
@@ -83,6 +85,7 @@ class ManualRentalController extends Controller
             'metode_pembayaran.required' => 'Pilih metode pembayaran.',
             'jumlah_bayar.required' => 'Jumlah bayar wajib diisi.',
         ]);
+        $validated = MemberRental::customer($validated);
 
         $result = DB::transaction(function () use ($validated, $request) {
             $billedHours = max(0, (int) ($validated['durasi'] ?? 0));
@@ -194,7 +197,7 @@ class ManualRentalController extends Controller
                 'total' => $totalHarga,
                 'status' => 'completed',
                 'guest_token' => null,
-            ], $promoFields));
+            ], $promoFields, array_intersect_key($validated, ['member_id' => true])));
 
             foreach ($additionalLines as $line) {
                 RentalAdditionalItem::query()->create([

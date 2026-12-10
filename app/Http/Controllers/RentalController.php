@@ -11,6 +11,7 @@ use App\Models\RentalAdditionalItem;
 use App\Models\RentalPromo;
 use App\Models\Toko;
 use App\Support\MejaBookingSchedule;
+use App\Support\MemberRental;
 use App\Support\RentalCheckin;
 use App\Support\RentalCheckout;
 use App\Support\RentalInvoice;
@@ -109,7 +110,8 @@ class RentalController extends Controller
     {
         $validated = $request->validate([
             'id_meja' => ['required', 'integer', 'exists:m_meja,id'],
-            'nama_customer' => ['required', 'string', 'max:255'],
+            'nama_customer' => ['required_without:member_id', 'nullable', 'string', 'max:255'],
+            'member_id' => MemberRental::rules(),
             'tipe_customer' => ['required', Rule::in([
                 RentalCheckout::CUSTOMER_MEMBER,
                 RentalCheckout::CUSTOMER_NON_MEMBER,
@@ -117,6 +119,7 @@ class RentalController extends Controller
             'id_promo' => ['nullable', 'integer'],
             'confirm_upcoming_booking' => ['sometimes', 'boolean'],
         ]);
+        $validated = MemberRental::customer($validated);
 
         $rental = DB::transaction(function () use ($validated) {
             $meja = Meja::query()

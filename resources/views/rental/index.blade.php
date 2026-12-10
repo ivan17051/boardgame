@@ -108,6 +108,7 @@
                           data-harga-non-member="{{ (float) optional($booking->meja)->harga }}"
                           data-harga-member="{{ (float) (optional($booking->meja)->harga_member ?? optional($booking->meja)->harga) }}"
                           data-customer="{{ $booking->nama_customer }}"
+                          data-member-id="{{ $booking->member_id }}"
                           data-booking-blocked="{{ $bp['is_blocked'] ? '1' : '0' }}"
                         >Check-in</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary booking-cancel-btn" data-booking-id="{{ $booking->id }}">Batal</button>
@@ -425,6 +426,7 @@
             <label for="checkin_nama_customer" class="form-label">Nama customer</label>
             <input type="text" class="form-control" id="checkin_nama_customer" name="nama_customer" required maxlength="255" autocomplete="name" />
           </div>
+          @include('members.picker', ['pickerId' => 'checkin_member_id', 'nameId' => 'checkin_nama_customer', 'memberTypeId' => 'tipe_member'])
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -601,6 +603,7 @@
             <label for="booking_nama_customer" class="form-label">Nama customer</label>
             <input type="text" class="form-control" id="booking_nama_customer" name="nama_customer" required maxlength="255" autocomplete="name" />
           </div>
+          @include('members.picker', ['pickerId' => 'booking_member_id', 'nameId' => 'booking_nama_customer', 'phoneId' => 'booking_no_hp'])
           <div class="mb-3">
             <label for="booking_no_hp" class="form-label">No. HP <span class="text-secondary">(opsional)</span></label>
             <input type="text" class="form-control" id="booking_no_hp" name="no_hp" maxlength="30" autocomplete="tel" />
@@ -1266,6 +1269,12 @@
       }
     }
     updateCheckinRateHint();
+    const bookedMember = opts.memberId ? {
+      id: opts.memberId,
+      nama: document.getElementById('checkin_nama_customer').value,
+    } : null;
+    document.getElementById('checkin_member_id').closest('[data-member-picker]')
+      .dispatchEvent(new CustomEvent('member-picker-reset', { detail: bookedMember }));
     checkinModal?.show();
   }
 
@@ -1442,6 +1451,7 @@
       id_meja: document.getElementById('checkin_id_meja').value,
       nama_customer: document.getElementById('checkin_nama_customer').value.trim(),
       tipe_customer: tipe,
+      member_id: document.getElementById('checkin_member_id').value || null,
     };
     const idPromo = document.getElementById('checkin_id_promo')?.value;
     if (idPromo) payload.id_promo = parseInt(idPromo, 10);
@@ -1767,6 +1777,8 @@
     if (alert) alert.classList.add('d-none');
     const startEl = document.getElementById('booking_waktu_mulai');
     if (startEl) startEl.value = nextHalfHourLocalValue();
+    document.getElementById('booking_member_id').closest('[data-member-picker]')
+      .dispatchEvent(new CustomEvent('member-picker-reset'));
     bookingModal?.show();
   });
 
@@ -1777,6 +1789,7 @@
     const payload = {
       id_meja: document.getElementById('booking_id_meja').value,
       nama_customer: document.getElementById('booking_nama_customer').value.trim(),
+      member_id: document.getElementById('booking_member_id').value || null,
       no_hp: document.getElementById('booking_no_hp').value.trim() || null,
       waktu_mulai: document.getElementById('booking_waktu_mulai').value,
       durasi_jam: parseInt(document.getElementById('booking_durasi_jam').value, 10),
@@ -1808,6 +1821,7 @@
       openCheckin(btn, {
         bookingId: btn.getAttribute('data-booking-id'),
         customer: btn.getAttribute('data-customer'),
+        memberId: btn.getAttribute('data-member-id'),
       });
     });
   });

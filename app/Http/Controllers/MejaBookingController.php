@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Meja;
 use App\Models\MejaBooking;
 use App\Support\MejaBookingSchedule;
+use App\Support\MemberRental;
 use App\Support\RentalCheckin;
 use App\Support\RentalCheckout;
 use App\Support\RentalMahjongScoring;
@@ -22,12 +23,14 @@ class MejaBookingController extends Controller
     {
         $validated = $request->validate([
             'id_meja' => ['required', 'integer', 'exists:m_meja,id'],
-            'nama_customer' => ['required', 'string', 'max:255'],
+            'nama_customer' => ['required_without:member_id', 'nullable', 'string', 'max:255'],
+            'member_id' => MemberRental::rules(),
             'no_hp' => ['nullable', 'string', 'max:30'],
             'waktu_mulai' => ['required', 'date'],
             'durasi_jam' => ['required', 'integer', 'min:1', 'max:8'],
             'catatan' => ['nullable', 'string', 'max:255'],
         ]);
+        $validated = MemberRental::customer($validated);
 
         $start = Carbon::parse($validated['waktu_mulai']);
         if ($start->lt(now()->subMinute())) {
@@ -56,6 +59,7 @@ class MejaBookingController extends Controller
             return MejaBooking::query()->create([
                 'id_meja' => $meja->id,
                 'nama_customer' => $validated['nama_customer'],
+                'member_id' => $validated['member_id'] ?? null,
                 'no_hp' => $validated['no_hp'] ?? null,
                 'waktu_mulai' => $start,
                 'waktu_selesai' => $end,
@@ -79,6 +83,7 @@ class MejaBookingController extends Controller
 
         $validated = $request->validate([
             'nama_customer' => ['nullable', 'string', 'max:255'],
+            'member_id' => MemberRental::rules(),
             'tipe_customer' => ['required', Rule::in([
                 RentalCheckout::CUSTOMER_MEMBER,
                 RentalCheckout::CUSTOMER_NON_MEMBER,
@@ -122,11 +127,12 @@ class MejaBookingController extends Controller
                 $nama = $booking->nama_customer;
             }
 
-            $created = RentalCheckin::start($meja, [
+            $created = RentalCheckin::start($meja, MemberRental::customer([
                 'nama_customer' => $nama,
+                'member_id' => $validated['member_id'] ?? $booking->member_id,
                 'tipe_customer' => $validated['tipe_customer'],
                 'id_promo' => $validated['id_promo'] ?? null,
-            ]);
+            ]));
 
             $booking->update([
                 'status' => MejaBooking::STATUS_CHECKED_IN,
