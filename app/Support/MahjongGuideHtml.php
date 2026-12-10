@@ -16,9 +16,14 @@ class MahjongGuideHtml
         }
 
         $groups['Angin'] = ['Ton' => 'Timur', 'Nan' => 'Selatan', 'Shaa' => 'Barat', 'Pei' => 'Utara'];
-        $groups['Naga'] = ['Haku' => 'Naga putih', 'Hatsu' => 'Naga hijau', 'Chun' => 'Naga merah'];
+        $groups['Naga'] = ['Haku-ornate' => 'Naga putih', 'Hatsu' => 'Naga hijau', 'Chun' => 'Naga merah'];
 
         return $groups;
+    }
+
+    public static function canonicalTile(string $tile): string
+    {
+        return $tile === 'Haku' ? 'Haku-ornate' : $tile;
     }
 
     public static function tileCode(string $tile): string
@@ -30,7 +35,7 @@ class MahjongGuideHtml
 
     public static function tiles(): array
     {
-        return array_merge(...array_values(self::tileGroups())) + ['Haku-ornate' => 'Naga putih'];
+        return array_merge(...array_values(self::tileGroups()));
     }
 
     public static function textHtml(string $text, bool $rich): string
@@ -43,13 +48,17 @@ class MahjongGuideHtml
         $document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$text.'</body></html>', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $body = $document->getElementsByTagName('body')->item(0);
         foreach (iterator_to_array($body->getElementsByTagName('*')) as $element) {
-            if (! in_array($element->tagName, ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li'], true)) {
+            if (! in_array($element->tagName, ['p', 'br', 'h4', 'h5', 'h6', 'blockquote', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'sub', 'sup', 'ul', 'ol', 'li', 'a'], true)) {
                 $element->parentNode->removeChild($element);
                 continue;
             }
 
             foreach (iterator_to_array($element->attributes) as $attribute) {
-                $element->removeAttributeNode($attribute);
+                $safeLink = $element->tagName === 'a' && $attribute->name === 'href'
+                    && preg_match('~\Ahttps?://[^\s\x00-\x1f\x7f]+\z~i', $attribute->value);
+                if (! $safeLink) {
+                    $element->removeAttributeNode($attribute);
+                }
             }
         }
 
@@ -199,11 +208,11 @@ class MahjongGuideHtml
     private static function legacyTile(\DOMElement $image): string
     {
         if ($image->hasAttribute('data-mahjong-tile')) {
-            return $image->getAttribute('data-mahjong-tile');
+            return self::canonicalTile($image->getAttribute('data-mahjong-tile'));
         }
 
         preg_match('~(?:^|/)public/assets/img/mahjong/([\w-]+)\.png~', $image->getAttribute('src'), $match);
 
-        return $match[1] ?? '';
+        return self::canonicalTile($match[1] ?? '');
     }
 }

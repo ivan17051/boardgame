@@ -13,9 +13,15 @@ class MahjongGuide
     {
         $guide = json_decode($stored ?? '', true);
 
-        return is_array($guide) && isset($guide['intro'], $guide['instructions'], $guide['examples'])
-            ? $guide
-            : MahjongGuideHtml::import($stored ?? '');
+        if (! is_array($guide) || ! isset($guide['intro'], $guide['instructions'], $guide['examples'])) {
+            return MahjongGuideHtml::import($stored ?? '');
+        }
+
+        foreach ($guide['examples'] as &$example) {
+            $example['groups'] = self::canonicalGroups($example['groups']);
+        }
+
+        return $guide;
     }
 
     public static function validate(string $json, MahjongRuleset $ruleset): array
@@ -30,7 +36,7 @@ class MahjongGuide
             'guide.examples.*.caption' => ['present', 'nullable', 'string', 'max:1000'],
             'guide.examples.*.groups' => ['required', 'array', 'max:18'],
             'guide.examples.*.groups.*' => ['required', 'array', 'max:4'],
-            'guide.examples.*.groups.*.*' => ['required', 'string', Rule::in(array_keys(MahjongGuideHtml::tiles()))],
+            'guide.examples.*.groups.*.*' => ['required', 'string', Rule::in(array_merge(array_keys(MahjongGuideHtml::tiles()), ['Haku']))],
             'guide.examples.*.points' => ['sometimes', 'nullable', 'integer', 'between:0,100'],
             'guide.examples.*.score' => ['present', 'nullable', 'array:method,winner,discarder,closed,flowers'],
         ])->validate()['guide'];
@@ -39,7 +45,7 @@ class MahjongGuide
         $scoredArrangements = [];
         foreach ($guide['examples'] as $index => &$example) {
             $example['caption'] = trim($example['caption'] ?? '');
-            $example['groups'] = array_values(array_map('array_values', $example['groups']));
+            $example['groups'] = array_values(array_map('array_values', self::canonicalGroups($example['groups'])));
             if (isset($example['points'])) {
                 $example['points'] = (int) $example['points'];
                 try {
@@ -104,6 +110,13 @@ class MahjongGuide
         }
 
         return $overrides;
+    }
+
+    private static function canonicalGroups(array $groups): array
+    {
+        return array_map(function ($group) {
+            return array_map([MahjongGuideHtml::class, 'canonicalTile'], $group);
+        }, $groups);
     }
 
     private static function codes(array $example): string

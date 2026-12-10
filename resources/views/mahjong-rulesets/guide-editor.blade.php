@@ -1,28 +1,7 @@
-@php
-  $inputGuide = json_decode((string) old('guide'), true);
-  $inputGuide = is_array($inputGuide)
-      && is_string($inputGuide['intro'] ?? null)
-      && is_string($inputGuide['instructions'] ?? null)
-      && is_array($inputGuide['examples'] ?? null)
-      ? $inputGuide : $guide;
-@endphp
-
-<fieldset class="mb-4">
-  <legend class="h5">Isi panduan</legend>
-  <label for="guideIntro" class="form-label">Pengantar</label>
-  <textarea id="guideIntro" class="form-control mb-3" rows="3" maxlength="5000">{{ \App\Support\MahjongGuideHtml::textHtml($inputGuide['intro'] ?? '', ! empty($inputGuide['rich_text'])) }}</textarea>
-  <label for="guideInstructions" class="form-label">Cara bermain dan ketentuan</label>
-  <textarea id="guideInstructions" class="form-control mb-3" rows="10" maxlength="20000">{{ \App\Support\MahjongGuideHtml::textHtml($inputGuide['instructions'] ?? '', ! empty($inputGuide['rich_text'])) }}</textarea>
-
-  <h2 class="h6">Contoh ubin</h2>
-  <div id="guideExampleList" class="mb-2"></div>
   @include('mahjong-rulesets.guide-example-builder')
+  <div id="guideExampleList" class="mb-2"></div>
   <input type="hidden" id="guide" name="guide" value="{{ json_encode($inputGuide, JSON_UNESCAPED_UNICODE) }}">
-  <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="guideMobilePreview"
-          data-url="{{ route('mahjong-rulesets.preview-guide') }}">Pratinjau ponsel</button>
-  <p class="form-text" id="guideMobileStatus" role="status"></p>
-  <article id="guideMobileContent" class="guide-card mt-2" style="max-width: 360px" hidden></article>
-</fieldset>
+
 
 @push('styles')
   <style>
@@ -37,11 +16,16 @@
     window.tinymce?.init({
       selector: '#guideIntro, #guideInstructions',
       license_key: 'gpl',
-      menubar: false,
-      plugins: 'lists',
-      toolbar: 'undo redo | bold italic underline | bullist numlist | removeformat',
-      valid_elements: 'p,br,strong/b,em/i,u,ul,ol,li',
-      height: 220,
+      menubar: 'edit view insert format tools',
+      plugins: 'lists link charmap searchreplace fullscreen code',
+      toolbar: 'undo redo | blocks | bold italic underline strikethrough | subscript superscript | bullist numlist | link charmap | searchreplace removeformat | code fullscreen',
+      toolbar_mode: 'wrap',
+      block_formats: 'Paragraph=p; Heading 4=h4; Heading 5=h5; Heading 6=h6; Quote=blockquote',
+      valid_elements: 'p,br,h4,h5,h6,blockquote,strong/b,em/i,u,s/strike,sub,sup,ul,ol,li,a[href]',
+      link_default_protocol: 'https',
+      link_target_list: false,
+      convert_urls: false,
+      height: 420,
       promotion: false,
       branding: false,
     });
@@ -65,6 +49,9 @@
     const tileImages = new Map([...palette.querySelectorAll('[data-mahjong-tile]')]
       .map((image) => [image.dataset.mahjongTile, image]));
     const examples = Object.values(JSON.parse(field.value).examples).filter((example) => Array.isArray(example?.groups));
+    examples.forEach((example) => {
+      example.groups = example.groups.map((group) => group.map((tile) => tile === 'Haku' ? 'Haku-ornate' : tile));
+    });
     let editing = null;
 
     function guideData(rows = examples) {

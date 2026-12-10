@@ -29,7 +29,10 @@ class MahjongRulesetTest extends TestCase
                 ->assertOk()
                 ->assertSee('id="guideIntro"', false)
                 ->assertDontSee('contenteditable="true"', false)
+                ->assertSeeInOrder(['1. Isi panduan', '2. Nilai bawaan, bonus, dan pengali', '3. Contoh ubin'])
                 ->assertSee('Palet ubin Mahjong')
+                ->assertSee('data-mahjong-tile="Haku-ornate" data-tile-code="haku"', false)
+                ->assertDontSee('/Haku.png', false)
                 ->assertSee('tinymce@8.9.0')
                 ->assertSee('id="guideEnableScore"', false)
                 ->assertSee('id="guideExamplePoints"', false)
@@ -156,9 +159,10 @@ class MahjongRulesetTest extends TestCase
                 ->assertSee('&lt;script&gt;teks biasa&lt;/script&gt;', false)
                 ->assertDontSee('<script>teks biasa</script>', false);
 
+            $guide['examples'][0]['groups'] = [['Haku']];
             $guide['rich_text'] = true;
             $guide['intro'] = '<p><strong onclick="alert(1)">Panduan klub</strong></p><script>alert(2)</script>';
-            $guide['instructions'] = '<ul><li>Cara bermain</li></ul>';
+            $guide['instructions'] = '<h4>Ketentuan</h4><ul><li>Cara bermain</li></ul><p><a href="https://example.com/aturan">Referensi</a> <a href="javascript:alert(3)">Tautan</a></p>';
             $guide['examples'][] = ['caption' => 'Pong Timur', 'groups' => [['Ton', 'Ton', 'Ton']], 'points' => 11, 'score' => null];
             $payload['guide'] = json_encode($guide);
             $this->put(route('mahjong-rulesets.update', $ruleset), $payload)->assertRedirect();
@@ -166,7 +170,12 @@ class MahjongRulesetTest extends TestCase
                 ->assertOk()->assertJsonPath('total', 12)->assertJsonPath('scores.1', 24);
             $this->get(route('guest.mahjong-score.index'))->assertOk()
                 ->assertSee('<strong>Panduan klub</strong>', false)
+                ->assertSee('<h4>Ketentuan</h4>', false)
                 ->assertSee('<ul><li>Cara bermain</li></ul>', false)
+                ->assertSee('<a href="https://example.com/aturan">Referensi</a>', false)
+                ->assertDontSee('javascript:alert(3)', false)
+                ->assertSee('data-mahjong-tile="Haku-ornate"', false)
+                ->assertDontSee('/Haku.png', false)
                 ->assertSee('Poin susunan: 11')
                 ->assertSee('Nilai tangan 12')
                 ->assertDontSee('alert(2)');

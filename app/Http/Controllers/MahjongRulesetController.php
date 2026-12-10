@@ -93,7 +93,7 @@ class MahjongRulesetController extends Controller
         return view('mahjong-rulesets.form', [
             'ruleset' => $ruleset,
             'labels' => MahjongHandCalculator::LABELS,
-            'tileGroups' => MahjongGuideHtml::tileGroups() + ['Varian ubin' => ['Haku-ornate' => 'Naga putih']],
+            'tileGroups' => MahjongGuideHtml::tileGroups(),
             'guide' => MahjongGuide::read($ruleset->guide),
         ]);
     }
