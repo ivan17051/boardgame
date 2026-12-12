@@ -39,12 +39,16 @@ class GuestRentalMahjongScoreController extends Controller
         $validated = $request->validate([
             'players' => ['required', 'array', 'size:'.RentalMahjongScoring::PLAYER_COUNT],
             'players.*.seat' => ['nullable', 'integer', 'min:1', 'max:'.RentalMahjongScoring::PLAYER_COUNT],
-            'players.*.nama' => ['required', 'string', 'max:255'],
+            'players.*.nama' => ['nullable', 'string', 'max:255'],
+            'players.*.phone' => ['required_with:players.*.code', 'nullable', 'string', 'max:30', 'regex:/^\+?[0-9 ().-]+$/D'],
+            'players.*.code' => ['required_with:players.*.phone', 'nullable', 'string', 'regex:/^[0-9]{8}$/D'],
+            'players.*.member_id' => ['prohibited'],
             'players.*.is_renter' => ['nullable', 'boolean'],
         ], [
             'players.required' => 'Daftar pemain wajib diisi.',
             'players.size' => 'Harus mengisi tepat '.RentalMahjongScoring::PLAYER_COUNT.' pemain.',
-            'players.*.nama.required' => 'Nama pemain wajib diisi.',
+            'players.*.phone.*' => 'Isi nomor HP member yang valid.',
+            'players.*.code.*' => 'Isi kode skor 8 digit dari profil member.',
         ]);
 
         try {

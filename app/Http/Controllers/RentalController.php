@@ -52,7 +52,7 @@ class RentalController extends Controller
         $soonBookings = collect();
         if ($hasMejaBookingTable) {
             $upcomingBookings = TokoScope::scopeMejaBookings(MejaBooking::query())
-                ->with(['meja.toko'])
+                ->with(['meja.toko', 'member:id,nama,no_hp'])
                 ->booked()
                 ->where('waktu_selesai', '>', now())
                 ->orderBy('waktu_mulai')

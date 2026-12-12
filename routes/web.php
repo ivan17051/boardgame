@@ -32,12 +32,8 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-// Route::middleware('guest')->group(function () {
-//     Route::get('/login', [LoginController::class, 'create'])->name('login');
-//     Route::post('/login', [LoginController::class, 'store'])
-//         ->middleware('throttle:10,1')
-//         ->name('login.store');
-// });
+Route::post('/login/choose', [LoginController::class, 'choose'])
+    ->middleware('throttle:10,1')->name('login.choose');
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])
     ->middleware('throttle:10,1')
@@ -46,12 +42,14 @@ Route::post('/login', [LoginController::class, 'store'])
 Route::view('/', 'public.home')->name('home');
 Route::prefix('member')->name('member.')->group(function () {
     Route::get('/masuk', [MemberPortalController::class, 'loginForm'])->name('login');
-    Route::post('/masuk', [MemberPortalController::class, 'login'])->middleware('throttle:10,1')->name('authenticate');
+    Route::post('/masuk', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('authenticate');
     Route::get('/aktivasi/{token}', [MemberPortalController::class, 'activation'])
         ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:30,1')->name('activation');
     Route::post('/aktivasi/{token}', [MemberPortalController::class, 'activate'])
         ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:10,1')->name('activate');
     Route::get('/riwayat', [MemberPortalController::class, 'history'])->name('history');
+    Route::post('/kode-skor', [MemberPortalController::class, 'scoreCode'])
+        ->middleware('throttle:10,1')->name('score-code');
     Route::get('/foto', [MemberPortalController::class, 'photo'])->name('photo');
     Route::post('/keluar', [MemberPortalController::class, 'logout'])->name('logout');
 });

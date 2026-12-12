@@ -71,6 +71,17 @@
           </a>
         </div>
         <div class="card-body login-card-body">
+          @isset($challenge)
+            <h1 class="h4 text-center mb-3">Pilih akun</h1>
+            <p>Data masuk cocok dengan dua akun. Pilih akun yang ingin digunakan dalam 2 menit.</p>
+            <form method="post" action="{{ route('login.choose') }}" class="d-grid gap-2">
+              @csrf
+              <input type="hidden" name="challenge" value="{{ $challenge }}">
+              <button class="btn btn-primary" name="account" value="member">Masuk sebagai member</button>
+              <button class="btn btn-outline-primary" name="account" value="staff">Masuk sebagai admin / staf</button>
+              <a class="btn btn-link" href="{{ route('login') }}">Gunakan akun lain</a>
+            </form>
+          @else
           <p class="login-box-msg">Masuk untuk memulai</p>
 
           @if ($errors->any())
@@ -107,7 +118,7 @@
                   autofocus
                   required
                 />
-                <label for="loginUsername">Username</label>
+                <label for="loginUsername">Username atau nomor HP</label>
               </div>
               <div class="input-group-text">
                 <span class="bi bi-person-fill"></span>
@@ -129,9 +140,10 @@
                 />
                 <label for="loginPassword">Password</label>
               </div>
-              <div class="input-group-text">
-                <span class="bi bi-lock-fill"></span>
-              </div>
+              <button type="button" class="input-group-text" id="togglePassword"
+                      aria-controls="loginPassword" aria-label="Tampilkan password">
+                <span class="bi bi-eye" aria-hidden="true"></span>
+              </button>
               @error('password')
                 <div class="invalid-feedback w-100">{{ $message }}</div>
               @enderror
@@ -163,6 +175,7 @@
             </div>
             <!--end::Row-->
           </form>
+          @endisset
 
           <!-- <p class="text-center mt-3 mb-0">
             <a href="{{ route('home') }}" class="small text-secondary">
@@ -191,6 +204,19 @@
       </div>
     </div>
     <!-- /.login-box -->
+
+    @unless(isset($challenge))
+      <script>
+        const passwordField = document.getElementById('loginPassword');
+        const togglePassword = document.getElementById('togglePassword');
+        togglePassword.addEventListener('click', function () {
+          const show = passwordField.type === 'password';
+          passwordField.type = show ? 'text' : 'password';
+          this.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+          this.querySelector('span').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+      </script>
+    @endunless
 
     <!--begin::Third Party Plugin(OverlayScrollbars)-->
     <script

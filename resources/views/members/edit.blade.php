@@ -80,14 +80,6 @@
       @csrf
       <button type="submit" class="btn btn-outline-secondary">Buat tautan kata sandi baru</button>
     </form>
-    <form method="post" class="mb-3" action="{{ route('members.rentals.store', $member) }}">
-      @csrf
-      <label for="member-rental-id" class="form-label">Hubungkan transaksi lama yang sudah diverifikasi</label>
-      <div class="input-group" style="max-width: 24rem">
-        <input id="member-rental-id" name="rental_id" class="form-control" type="number" min="1" placeholder="Nomor transaksi" required>
-        <button type="submit" class="btn btn-outline-primary">Hubungkan</button>
-      </div>
-    </form>
   @endif
 </div></div>
 @endsection

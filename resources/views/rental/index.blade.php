@@ -107,7 +107,8 @@
                           data-toko-id="{{ (int) optional($booking->meja)->id_toko }}"
                           data-harga-non-member="{{ (float) optional($booking->meja)->harga }}"
                           data-harga-member="{{ (float) (optional($booking->meja)->harga_member ?? optional($booking->meja)->harga) }}"
-                          data-customer="{{ $booking->nama_customer }}"
+                          data-customer="{{ $booking->member->nama ?? $booking->nama_customer }}"
+                          data-member-phone="{{ $booking->member->no_hp ?? '' }}"
                           data-member-id="{{ $booking->member_id }}"
                           data-booking-blocked="{{ $bp['is_blocked'] ? '1' : '0' }}"
                         >Check-in</button>
@@ -423,10 +424,10 @@
             </div>
           @endif
           <div class="mb-0">
+            @include('members.picker', ['pickerId' => 'checkin_member_id', 'nameId' => 'checkin_nama_customer', 'memberTypeId' => 'tipe_member', 'inlineCreate' => true, 'requireMember' => true])
             <label for="checkin_nama_customer" class="form-label">Nama customer</label>
             <input type="text" class="form-control" id="checkin_nama_customer" name="nama_customer" required maxlength="255" autocomplete="name" />
           </div>
-          @include('members.picker', ['pickerId' => 'checkin_member_id', 'nameId' => 'checkin_nama_customer', 'memberTypeId' => 'tipe_member'])
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -603,7 +604,7 @@
             <label for="booking_nama_customer" class="form-label">Nama customer</label>
             <input type="text" class="form-control" id="booking_nama_customer" name="nama_customer" required maxlength="255" autocomplete="name" />
           </div>
-          @include('members.picker', ['pickerId' => 'booking_member_id', 'nameId' => 'booking_nama_customer', 'phoneId' => 'booking_no_hp'])
+          @include('members.picker', ['pickerId' => 'booking_member_id', 'nameId' => 'booking_nama_customer', 'phoneId' => 'booking_no_hp', 'inlineCreate' => true])
           <div class="mb-3">
             <label for="booking_no_hp" class="form-label">No. HP <span class="text-secondary">(opsional)</span></label>
             <input type="text" class="form-control" id="booking_no_hp" name="no_hp" maxlength="30" autocomplete="tel" />
@@ -636,6 +637,15 @@
   </div>
 </div>
 @endif
+@include('members.create-modal')
+@include('members.qr-modal', [
+  'qrTitle' => 'Aktivasi akun member',
+  'qrName' => '',
+  'qrUrl' => null,
+  'qrImage' => null,
+  'isActivation' => true,
+  'openQr' => false,
+])
 @endsection
 
 @push('styles')
@@ -689,6 +699,43 @@
   };
 
   const checkinModalEl = document.getElementById('checkinModal');
+  const registrationModal = document.getElementById('addMemberModal');
+  const registrationForm = registrationModal.querySelector('form');
+  registrationForm.setAttribute('data-no-page-loader', '');
+  registrationModal.addEventListener('hide.bs.modal', function (event) {
+    if (registrationForm.hasAttribute('aria-busy')) event.preventDefault();
+  });
+  registrationForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (this.hasAttribute('aria-busy')) return;
+    const error = this.querySelector('[data-create-error]');
+    const submit = this.querySelector('[type="submit"]');
+    error.hidden = true;
+    this.setAttribute('aria-busy', 'true');
+    submit.disabled = true;
+    let member;
+    try {
+      const response = await fetch(this.action, {
+        method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(this),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.id) {
+        error.textContent = Object.values(data.errors || {}).flat().join(' ') || data.message || 'Gagal menyimpan member.';
+        error.hidden = false;
+        return;
+      }
+      member = data;
+    } catch {
+      error.textContent = 'Gagal menyimpan member. Periksa koneksi dan coba lagi.';
+      error.hidden = false;
+      return;
+    } finally {
+      this.removeAttribute('aria-busy');
+      submit.disabled = false;
+    }
+    this.dispatchEvent(new CustomEvent('member-created', { detail: member }));
+    bootstrap.Modal.getInstance(registrationModal).hide();
+  });
   const checkinModal = checkinModalEl ? new bootstrap.Modal(checkinModalEl) : null;
   const checkoutModalEl = document.getElementById('checkoutModal');
   const checkoutModal = checkoutModalEl ? new bootstrap.Modal(checkoutModalEl) : null;
@@ -1232,6 +1279,7 @@
     document.getElementById('checkinMejaLabel').textContent = checkinMeja.nama;
     document.getElementById('checkin_id_meja').value = checkinMeja.id;
     document.getElementById('tipe_non_member').checked = true;
+    document.getElementById('tipe_non_member').disabled = !!opts.memberId;
     const promoSel = document.getElementById('checkin_id_promo');
     if (promoSel) promoSel.value = '';
     document.getElementById('checkinAlert')?.classList.add('d-none');
@@ -1271,6 +1319,7 @@
     updateCheckinRateHint();
     const bookedMember = opts.memberId ? {
       id: opts.memberId,
+      no_hp: opts.memberPhone,
       nama: document.getElementById('checkin_nama_customer').value,
     } : null;
     document.getElementById('checkin_member_id').closest('[data-member-picker]')
@@ -1447,6 +1496,11 @@
 
   function submitCheckin(confirmUpcoming) {
     const tipe = document.querySelector('input[name="tipe_customer"]:checked')?.value || 'non_member';
+    if (tipe === 'member' && !document.getElementById('checkin_member_id').value) {
+      AppToast.show('Cari dan pilih member terlebih dahulu.', 'danger');
+      document.getElementById('checkin_member_id-phone').focus();
+      return;
+    }
     const payload = {
       id_meja: document.getElementById('checkin_id_meja').value,
       nama_customer: document.getElementById('checkin_nama_customer').value.trim(),
@@ -1822,6 +1876,7 @@
         bookingId: btn.getAttribute('data-booking-id'),
         customer: btn.getAttribute('data-customer'),
         memberId: btn.getAttribute('data-member-id'),
+        memberPhone: btn.getAttribute('data-member-phone'),
       });
     });
   });

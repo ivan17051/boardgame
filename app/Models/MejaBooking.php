@@ -41,6 +41,11 @@ class MejaBooking extends Model
         'waktu_selesai' => 'datetime',
     ];
 
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
+    }
+
     public function meja(): BelongsTo
     {
         return $this->belongsTo(Meja::class, 'id_meja');

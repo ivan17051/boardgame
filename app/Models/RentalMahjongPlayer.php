@@ -12,6 +12,7 @@ class RentalMahjongPlayer extends Model
 
     protected $fillable = [
         'session_id',
+        'member_id',
         'seat',
         'nama',
         'is_renter',
@@ -25,6 +26,11 @@ class RentalMahjongPlayer extends Model
     public function session(): BelongsTo
     {
         return $this->belongsTo(RentalMahjongSession::class, 'session_id');
+    }
+
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
     }
 
     public function scores(): HasMany

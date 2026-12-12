@@ -230,7 +230,7 @@
     </div>
 
     <p class="text-center mt-3 mb-0">
-      <a href="{{ route('login') }}" class="small text-secondary">Masuk sebagai staf</a>
+      <a href="{{ route('login') }}" class="small text-secondary">Masuk</a>
     </p>
   </div>
 

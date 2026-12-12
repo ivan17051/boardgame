@@ -262,10 +262,10 @@
 
       <div class="score-card" id="setupCard">
         <h2>Nama pemain</h2>
-        <p class="small text-secondary mb-2">Isi 4 nama / julukan di meja ini.</p>
+        <p class="small text-secondary mb-2">Isi nama tamu atau pilih Member. Setiap member dapat membuat kode sekali pakai di Profil saya → Buat kode skor. Nama member akan diisi otomatis setelah disimpan.</p>
         <div id="playerInputs"></div>
         <button type="button" class="btn btn-success w-100 mt-2" id="savePlayersBtn">
-          Simpan nama pemain
+          Simpan pemain
         </button>
       </div>
 
@@ -435,6 +435,7 @@
 
     function renderSetup(playersReady, playersLocked, canWrite) {
       if (playersReady) {
+        els.playerInputs.replaceChildren();
         els.setupCard.classList.add('d-none');
         return;
       }
@@ -449,17 +450,31 @@
         row.className = 'seat-row';
         row.innerHTML =
           '<span class="seat-no">' + seat + '</span>' +
-          '<input type="text" class="form-control player-name" data-seat="' + seat + '" maxlength="255" ' +
-          'placeholder="Nama pemain ' + seat + '" value="' + (found ? String(found.nama).replace(/"/g, '&quot;') : '') + '" ' +
-          (editable ? '' : 'readonly') + ' />';
+          '<fieldset class="border-0 m-0 p-0" aria-label="Kursi ' + seat + '">' +
+            '<div class="d-flex align-items-center gap-2">' +
+              '<input type="text" class="form-control player-name" maxlength="255" placeholder="Nama tamu ' + seat + '" />' +
+              '<input type="tel" class="form-control player-phone d-none" autocomplete="off" maxlength="30" placeholder="Nomor HP member" />' +
+              '<label class="d-flex align-items-center gap-1"><input type="checkbox" class="player-member"> Member</label>' +
+            '</div>' +
+            '<input type="text" inputmode="numeric" autocomplete="off" maxlength="8" class="form-control mt-1 player-code d-none" placeholder="Kode skor 8 digit" />' +
+          '</fieldset>';
+        row.dataset.seat = seat;
+        row.querySelector('fieldset').disabled = !editable;
+        const name = row.querySelector('.player-name');
+        const phone = row.querySelector('.player-phone');
+        const code = row.querySelector('.player-code');
+        name.value = found ? found.nama : '';
+        row.querySelector('.player-member').addEventListener('change', function () {
+          name.classList.toggle('d-none', this.checked);
+          phone.classList.toggle('d-none', !this.checked);
+          code.classList.toggle('d-none', !this.checked);
+          if (!this.checked) phone.value = code.value = '';
+          (this.checked ? phone : name).focus();
+        });
         els.playerInputs.appendChild(row);
       }
       els.savePlayersBtn.classList.toggle('d-none', !editable);
       els.setupCard.classList.remove('d-none');
-      const hint = els.setupCard.querySelector('p');
-      if (hint) {
-        hint.textContent = 'Isi 4 nama / julukan di meja ini.';
-      }
     }
 
     function renderTotals() {
@@ -470,7 +485,9 @@
       }
       els.totalsCard.classList.remove('d-none');
       els.totalsGrid.innerHTML = players.map(function (p) {
-        return '<div class="total-chip"><div class="name">' + escapeHtml(p.nama) + '</div><div class="pts">' + p.total + '</div></div>';
+        return '<div class="total-chip"><div class="name">' + escapeHtml(p.nama) +
+          (p.is_member ? ' <small class="text-success">Member</small>' : '') +
+          '</div><div class="pts">' + p.total + '</div></div>';
       }).join('');
     }
 
@@ -742,10 +759,15 @@
 
     els.savePlayersBtn.addEventListener('click', function () {
       clearAlerts();
-      const inputs = Array.prototype.slice.call(document.querySelectorAll('.player-name'));
-      const players = inputs.map(function (inp) {
-        return { seat: parseInt(inp.getAttribute('data-seat'), 10), nama: inp.value.trim() };
+      const players = Array.from(els.playerInputs.querySelectorAll('.seat-row'), function (row) {
+        const seat = Number(row.dataset.seat);
+        if (row.querySelector('.player-member').checked) {
+          return { seat, phone: row.querySelector('.player-phone').value.trim(), code: row.querySelector('.player-code').value.trim() };
+        }
+        return { seat, nama: row.querySelector('.player-name').value.trim() };
       });
+      const invalid = players.find(p => 'phone' in p ? !p.phone || !/^\d{8}$/.test(p.code) : !p.nama);
+      if (invalid) return showError('Lengkapi data pemain kursi ' + invalid.seat + '.');
       els.savePlayersBtn.disabled = true;
       api(routes.players, { method: 'PUT', body: { players: players } })
         .then(function (r) {

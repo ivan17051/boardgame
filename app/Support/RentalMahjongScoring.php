@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Member;
 use App\Models\Rental;
 use App\Models\RentalMahjongHand;
 use App\Models\RentalMahjongHandScore;
@@ -89,7 +90,7 @@ class RentalMahjongScoring
     }
 
     /**
-     * @param  array<int, array{seat?: int, nama: string, is_renter?: bool}>  $players
+     * @param  array<int, array{seat?: int, nama?: string, phone?: string, code?: string, is_renter?: bool}>  $players
      */
     public static function setPlayers(RentalMahjongSession $session, array $players): RentalMahjongSession
     {
@@ -122,7 +123,8 @@ class RentalMahjongScoring
                     'players' => ['Nomor kursi tidak valid.'],
                 ]);
             }
-            if ($nama === '') {
+            $phone = !empty($row['phone']) ? MemberRental::phone($row['phone']) : null;
+            if ($nama === '' && !$phone) {
                 throw ValidationException::withMessages([
                     'players' => ['Nama pemain kursi '.$seat.' wajib diisi.'],
                 ]);
@@ -136,6 +138,8 @@ class RentalMahjongScoring
             $normalized[] = [
                 'seat' => $seat,
                 'nama' => mb_substr($nama, 0, 255),
+                'phone' => $phone,
+                'code' => $row['code'] ?? '',
                 'is_renter' => ! empty($row['is_renter']),
             ];
         }
@@ -147,12 +151,34 @@ class RentalMahjongScoring
         }
 
         DB::transaction(function () use ($session, $normalized) {
+            $locked = RentalMahjongSession::query()->lockForUpdate()->findOrFail($session->id);
+            self::assertWritable($locked);
+            if ($locked->hands()->whereNull('voided_at')->exists() || $locked->players()->whereNotNull('member_id')->exists()) {
+                throw ValidationException::withMessages(['players' => 'Pemain sudah terkunci. Muat ulang halaman skor.']);
+            }
+            $phones = array_filter(array_column($normalized, 'phone'));
+            if (count($phones) !== count(array_unique($phones))) {
+                throw ValidationException::withMessages(['players' => 'Satu member hanya bisa menempati satu kursi.']);
+            }
+            $members = Member::whereIn('no_hp', $phones)->whereNotNull('password')
+                ->where('score_code_expires_at', '>', now())->orderBy('id')->lockForUpdate()->get()->keyBy('no_hp');
             RentalMahjongPlayer::query()->where('session_id', $session->id)->delete();
             foreach ($normalized as $row) {
+                $member = null;
+                if ($row['phone']) {
+                    $member = $members->get($row['phone']);
+                    if (!$member || !hash_equals((string) $member->score_code_hash, $member->scoreCodeHash($row['code']))) {
+                        throw ValidationException::withMessages([
+                            'players' => 'Kursi '.$row['seat'].': nomor HP atau kode skor tidak valid atau sudah kedaluwarsa.',
+                        ]);
+                    }
+                    $member->forceFill(['score_code_hash' => null, 'score_code_expires_at' => null])->save();
+                }
                 RentalMahjongPlayer::query()->create([
                     'session_id' => $session->id,
+                    'member_id' => $member ? $member->id : null,
                     'seat' => $row['seat'],
-                    'nama' => $row['nama'],
+                    'nama' => $member ? $member->nama : $row['nama'],
                     'is_renter' => $row['is_renter'],
                 ]);
             }
@@ -465,6 +491,7 @@ class RentalMahjongScoring
                     'seat' => $seat,
                     'nama' => $player->nama,
                     'is_renter' => (bool) $player->is_renter,
+                    'is_member' => $player->member_id !== null,
                     'total' => (int) ($totals[$seat] ?? 0),
                 ];
             })->values()->all(),

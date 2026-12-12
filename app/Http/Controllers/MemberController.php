@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\Rental;
 use App\Support\MemberPhoto;
 use App\Support\MemberRental;
+use App\Support\MemberHistory;
 use App\Support\TokoScope;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -58,6 +59,13 @@ class MemberController extends Controller
             }
 
             throw $error;
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json($member->only(['id', 'nama', 'no_hp']) + [
+                'activation_url' => $url,
+                'activation_qr' => $this->qrImage($url),
+            ], 201)->header('Cache-Control', 'no-store');
         }
 
         return redirect()->route('members.show', $member)->with([
@@ -123,17 +131,14 @@ class MemberController extends Controller
 
     public function show(Member $member)
     {
-        $rentals = TokoScope::scopeRentals(Rental::query())
-            ->where('member_id', $member->id)->where('status', 'completed')
-            ->with('meja.toko')->orderByDesc('waktu_start')->orderByDesc('id')->paginate(25);
+        [$rentals, $scores] = MemberHistory::forMember($member, TokoScope::scopeRentals(Rental::query()));
 
         $activationUrl = (int) session('member_activation_id') === $member->id
             ? session('member_activation_url') : null;
-        $qrUrl = $activationUrl ?: route('member.login');
-        $writer = new Writer(new ImageRenderer(new RendererStyle(224, 4), new SvgImageBackEnd()));
-        $qrImage = 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($qrUrl));
+        $qrUrl = $activationUrl ?: ($member->password ? route('member.login') : null);
+        $qrImage = $qrUrl ? $this->qrImage($qrUrl) : null;
 
-        return response()->view('members.show', compact('member', 'rentals', 'activationUrl', 'qrUrl', 'qrImage'))
+        return response()->view('members.show', compact('member', 'rentals', 'scores', 'activationUrl', 'qrUrl', 'qrImage'))
             ->header('Cache-Control', 'no-store');
     }
 
@@ -153,12 +158,24 @@ class MemberController extends Controller
         return back()->with('success', 'Transaksi terhubung.');
     }
 
-    public function resetAccess(Member $member)
+    public function resetAccess(Request $request, Member $member)
     {
+        if ($request->boolean('activate') && $member->password) {
+            return redirect()->route('members.show', $member);
+        }
+
         return redirect()->route('members.show', $member)->with([
             'member_activation_url' => $this->activationUrl($member),
+            'open_member_qr' => true,
             'member_activation_id' => $member->id,
         ]);
+    }
+
+    private function qrImage(string $url): string
+    {
+        $writer = new Writer(new ImageRenderer(new RendererStyle(224, 4), new SvgImageBackEnd()));
+
+        return 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($url));
     }
 
     private function activationUrl(Member $member): string

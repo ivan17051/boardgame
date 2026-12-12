@@ -17,6 +17,10 @@ class RentalCheckin
      */
     public static function start(Meja $meja, array $input): Rental
     {
+        if ($input['tipe_customer'] === RentalCheckout::CUSTOMER_MEMBER && empty($input['member_id'])) {
+            throw ValidationException::withMessages(['member_id' => 'Cari dan pilih member terlebih dahulu.']);
+        }
+
         $now = now();
         $rate = RentalCheckout::rateForMeja($meja, $input['tipe_customer']);
         $guestToken = Str::random(48);

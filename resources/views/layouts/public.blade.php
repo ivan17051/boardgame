@@ -109,15 +109,26 @@
         <a class="navbar-brand p-0 m-0" href="{{ route('home') }}">
           <img src="{{ asset('public/assets/img/logo.png') }}" alt="Omahjong" />
         </a>
-        @auth
-          <a href="{{ route('rental.index') }}" class="btn btn-sm btn-admin">
-            <i class="bi bi-speedometer2 me-1"></i>Dashboard
-          </a>
+        @auth('member')
+          <div class="d-flex align-items-center gap-2">
+            <a href="{{ route('member.history') }}" class="btn btn-sm btn-outline-success">Profil saya</a>
+            <form method="post" action="{{ route('member.logout') }}" class="m-0">
+              @csrf
+              <button type="submit" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Keluar
+              </button>
+            </form>
+          </div>
         @else
-          <a href="{{ route('member.login') }}" class="btn btn-sm btn-outline-success">Member</a>
-          <a href="{{ route('login') }}" class="btn btn-sm btn-admin">
-            <i class="bi bi-box-arrow-in-right me-1"></i>Admin
-          </a>
+          @auth
+            <a href="{{ route('rental.index') }}" class="btn btn-sm btn-admin">
+              <i class="bi bi-speedometer2 me-1"></i>Dashboard
+            </a>
+          @else
+            <a href="{{ route('login') }}" class="btn btn-sm btn-admin">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Masuk
+            </a>
+          @endauth
         @endauth
       </div>
     </div>
