@@ -12,6 +12,7 @@ use App\Models\RentalPromo;
 use App\Models\Toko;
 use App\Support\MejaBookingSchedule;
 use App\Support\MemberRental;
+use App\Support\QrCode;
 use App\Support\RentalCheckin;
 use App\Support\RentalCheckout;
 use App\Support\RentalInvoice;
@@ -168,8 +169,9 @@ class RentalController extends Controller
         return response()->json([
             'rental_id' => (int) $rental->id,
             'score_url' => $link['score_url'],
+            'score_qr' => QrCode::dataUri($link['score_url']),
             'access_token' => $link['access_token'],
-        ]);
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function items(Rental $rental): JsonResponse

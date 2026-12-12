@@ -7,11 +7,8 @@ use App\Models\Rental;
 use App\Support\MemberPhoto;
 use App\Support\MemberRental;
 use App\Support\MemberHistory;
+use App\Support\QrCode;
 use App\Support\TokoScope;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -64,7 +61,7 @@ class MemberController extends Controller
         if ($request->expectsJson()) {
             return response()->json($member->only(['id', 'nama', 'no_hp']) + [
                 'activation_url' => $url,
-                'activation_qr' => $this->qrImage($url),
+                'activation_qr' => QrCode::dataUri($url),
             ], 201)->header('Cache-Control', 'no-store');
         }
 
@@ -136,7 +133,7 @@ class MemberController extends Controller
         $activationUrl = (int) session('member_activation_id') === $member->id
             ? session('member_activation_url') : null;
         $qrUrl = $activationUrl ?: ($member->password ? route('member.login') : null);
-        $qrImage = $qrUrl ? $this->qrImage($qrUrl) : null;
+        $qrImage = $qrUrl ? QrCode::dataUri($qrUrl) : null;
 
         return response()->view('members.show', compact('member', 'rentals', 'scores', 'activationUrl', 'qrUrl', 'qrImage'))
             ->header('Cache-Control', 'no-store');
@@ -169,13 +166,6 @@ class MemberController extends Controller
             'open_member_qr' => true,
             'member_activation_id' => $member->id,
         ]);
-    }
-
-    private function qrImage(string $url): string
-    {
-        $writer = new Writer(new ImageRenderer(new RendererStyle(224, 4), new SvgImageBackEnd()));
-
-        return 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($url));
     }
 
     private function activationUrl(Member $member): string

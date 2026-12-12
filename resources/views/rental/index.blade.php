@@ -957,7 +957,7 @@
       .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
       .then(function (r) {
         loadingEl.classList.add('d-none');
-        if (!r.ok || !r.body || !r.body.score_url) {
+        if (!r.ok || !r.body || !r.body.score_url || !r.body.score_qr) {
           alertEl.textContent = (r.body && r.body.message) ? r.body.message : 'Gagal memuat link skor.';
           alertEl.classList.remove('d-none');
           return;
@@ -965,8 +965,7 @@
         const url = r.body.score_url;
         document.getElementById('scoreLinkUrl').value = url;
         document.getElementById('scoreLinkOpenBtn').href = url;
-        document.getElementById('scoreLinkQr').src =
-          'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
+        document.getElementById('scoreLinkQr').src = r.body.score_qr;
         contentEl.classList.remove('d-none');
       })
       .catch(function () {

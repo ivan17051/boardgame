@@ -38,5 +38,11 @@ class KasirMemberCheckinTest extends TestCase
         $rental = Rental::findOrFail($checkin->json('rental_id'));
         $this->assertSame($new['nama'], $rental->nama_customer);
         $this->assertSame($id, (int) $rental->member_id);
+
+        $page->assertDontSee('api.qrserver.com')->assertSee('r.body.score_qr');
+        $score = $this->getJson(route('rental.score-link', $rental))->assertOk()
+            ->assertJsonPath('score_url', $checkin->json('score_url'));
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $score->json('score_qr'));
+        $this->assertSame(\App\Support\QrCode::dataUri($checkin->json('score_url')), $score->json('score_qr'));
     }
 }
